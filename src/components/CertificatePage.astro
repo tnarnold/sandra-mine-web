@@ -1,0 +1,174 @@
+---
+import "@/styles/course.css";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PassportBar from "@/components/PassportBar.astro";
+import { paths, type Locale } from "@/lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+const title = isPt ? "Certificado PoW Verificável · SandraMine" : "Verifiable PoW Certificate · SandraMine";
+const description = isPt
+  ? "Certificado criptográfico do curso SandraMine verificado no navegador via Proof of Work."
+  : "Cryptographic SandraMine course certificate verified client-side via Proof of Work.";
+---
+
+<BaseLayout locale={locale} title={title} description={description} activeNav="course" scrolledNav={true}>
+  <main id="app">
+    <section class="wrap">
+      <div class="lbar">
+        <a class="back" href={p.course}>← {isPt ? "Voltar ao curso" : "Back to course"}</a>
+        <span class="label"><span class="idx">★</span> {isPt ? "Prova Criptográfica de Conclusão" : "Cryptographic Proof of Completion"}</span>
+        <h1>{isPt ? "Certificado PoW" : "PoW Certificate"}</h1>
+      </div>
+
+      <PassportBar locale={locale} />
+
+      <div id="cert-view" data-locale={locale}>
+        <div class="cert-card" id="cert-card">
+          <span class="label"><span class="idx" id="cert-status-icon">…</span> <span id="cert-status-label"></span></span>
+          <h2 id="cert-holder">—</h2>
+          <p class="muted mono" id="cert-meta" style="margin:0;font-size:13px"></p>
+          <div class="cert-proofs" id="cert-proofs"></div>
+          <div class="cta" style="margin-top:26px" id="cert-actions">
+            <button type="button" class="btn primary" id="copy-cert-url" hidden>
+              {isPt ? "Copiar link verificável" : "Copy verifiable link"}
+            </button>
+            <button type="button" class="btn" id="download-cert-svg" hidden>
+              {isPt ? "Baixar Certificado (SVG)" : "Download Certificate (SVG)"}
+            </button>
+            <a class="btn" href={p.course + "#advanced"}>
+              {isPt ? "Ir para as Missões" : "Go to Quests"}
+            </a>
+          </div>
+          <div class="pmsg" id="cert-msg"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import {
+      loadPassport,
+      importPassportCode,
+      exportPassportCode,
+      isQuestCompleted,
+      hasCertificate,
+      type Passport,
+    } from "@/lib/passport";
+    import { QUESTS, type QuestId } from "@/lib/quests";
+
+    const view = document.getElementById("cert-view");
+    if (view) {
+      const isPt = view.getAttribute("data-locale") === "pt";
+      const statusIcon = document.getElementById("cert-status-icon")!;
+      const statusLabel = document.getElementById("cert-status-label")!;
+      const holderEl = document.getElementById("cert-holder")!;
+      const metaEl = document.getElementById("cert-meta")!;
+      const proofsEl = document.getElementById("cert-proofs")!;
+      const copyBtn = document.getElementById("copy-cert-url") as HTMLButtonElement;
+      const dlBtn = document.getElementById("download-cert-svg") as HTMLButtonElement;
+      const msgEl = document.getElementById("cert-msg")!;
+
+      const params = new URLSearchParams(window.location.search);
+      const sharedCert = params.get("cert");
+
+      function activePassport(): { p: Passport; external: boolean; invalid?: boolean } {
+        if (sharedCert) {
+          const res = importPassportCode(sharedCert);
+          if (!res.ok || !res.passport) {
+            return { p: loadPassport(), external: true, invalid: true };
+          }
+          return { p: res.passport, external: true };
+        }
+        return { p: loadPassport(), external: false };
+      }
+
+      function render() {
+        const { p, external, invalid } = activePassport();
+        if (invalid) {
+          statusIcon.textContent = "✗";
+          statusLabel.textContent = isPt ? "Certificado inválido ou adulterado" : "Invalid or tampered certificate";
+          holderEl.textContent = isPt ? "Falha na verificação" : "Verification failed";
+          metaEl.textContent = "";
+          proofsEl.innerHTML = "";
+          copyBtn.hidden = true;
+          dlBtn.hidden = true;
+          return;
+        }
+
+        const complete = hasCertificate(p);
+        statusIcon.textContent = complete ? "✓" : "○";
+        statusLabel.textContent = complete
+          ? (external
+              ? (isPt ? "Certificado Verificado Criptograficamente" : "Cryptographically Verified Certificate")
+              : (isPt ? "Trilha Completa · Pronto para Compartilhar" : "Track Complete · Ready to Share"))
+          : (isPt ? "Em progresso · Conclua as 3 missões avançadas" : "In progress · Complete all 3 advanced quests");
+
+        holderEl.textContent = p.name || (isPt ? `Minerador #${p.id}` : `Miner #${p.id}`);
+        metaEl.textContent = `Passport ID: ${p.id} · ${isPt ? "Criado em" : "Created"}: ${p.createdAt}`;
+
+        const advIds: QuestId[] = ["browser-pow", "lab-pow", "stratum-pool", "fleet-headless"];
+        proofsEl.innerHTML = advIds
+          .map((id) => {
+            const q = QUESTS.find((x) => x.id === id)!;
+            const ok = isQuestCompleted(p, id);
+            const pr = p.proofs[id];
+            let detail = isPt ? "Pendente" : "Pending";
+            if (ok && pr?.method === "pow") {
+              detail = `PoW ${pr.zeroBits} bits · ${pr.receipt} · hash ${pr.hashHex}`;
+            } else if (ok && pr?.method === "pool") {
+              detail = `${pr.pool} · ${pr.workers} worker(s) · bestDiff ${pr.bestDiff.toFixed(2)} · ${pr.addressHint}`;
+            }
+            return `<div class="cert-proof-row"><b style="color:${ok ? "var(--green)" : "var(--dim)"}">${ok ? "✓" : "○"} ${q.copy[isPt ? "pt" : "en"].title}</b><span>${detail}</span></div>`;
+          })
+          .join("");
+
+        copyBtn.hidden = !complete;
+        dlBtn.hidden = !complete;
+
+        copyBtn.onclick = async () => {
+          const url = `${window.location.origin}${window.location.pathname}?cert=${encodeURIComponent(exportPassportCode(p))}`;
+          try {
+            await navigator.clipboard.writeText(url);
+            msgEl.className = "pmsg ok";
+            msgEl.textContent = isPt
+              ? "Link verificável copiado! Qualquer pessoa pode abri-lo para conferir seus hashes."
+              : "Verifiable link copied! Anyone can open it to verify your hashes.";
+          } catch {}
+        };
+
+        dlBtn.onclick = () => {
+          const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const name = esc(p.name || `Miner #${p.id}`);
+          const labPr = p.proofs["lab-pow"];
+          const hashLine = labPr?.method === "pow" ? labPr.hashHex : p.id;
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <rect width="1200" height="675" fill="#070709"/>
+  <rect x="24" y="24" width="1152" height="627" fill="none" stroke="#ff5a1f" stroke-width="3"/>
+  <text x="72" y="96" fill="#ff5a1f" font-family="monospace" font-size="18" letter-spacing="4">SANDRA/MINE · PROOF OF WORK CERTIFICATE</text>
+  <text x="72" y="190" fill="#f5f5f5" font-family="sans-serif" font-weight="700" font-size="60">${name}</text>
+  <text x="72" y="246" fill="#a3a3a3" font-family="sans-serif" font-size="24">${isPt ? "Concluiu o Curso Interativo e as 3 Missões Práticas de Mineração de Bitcoin" : "Completed the Interactive Course and all 3 Hands-On Bitcoin Mining Quests"}</text>
+  <line x1="72" y1="300" x2="1128" y2="300" stroke="#262626"/>
+  <text x="72" y="360" fill="#4ade80" font-family="monospace" font-size="18">✓ PASSPORT ID: ${esc(p.id)} · DATE: ${esc(p.createdAt)}</text>
+  <text x="72" y="405" fill="#d6d6d6" font-family="monospace" font-size="15">POW HASH: ${esc(hashLine)}</text>
+  <text x="72" y="595" fill="#6b6b6b" font-family="monospace" font-size="16">SandraMine · Dedicated in memory of Sandra Arnold Bandeira</text>
+</svg>`;
+          const blob = new Blob([svg], { type: "image/svg+xml" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `sandramine-certificate-${p.id}.svg`;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        };
+      }
+
+      window.addEventListener("passport:change", render);
+      render();
+    }
+  </script>
+</BaseLayout>

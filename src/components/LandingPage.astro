@@ -1,0 +1,512 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { paths, url, type Locale } from "@/lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+const title = isPt
+  ? "SandraMine — minerador solo de Bitcoin (loteria) para seu computador"
+  : "SandraMine — solo Bitcoin lottery miner for your desktop";
+const description = isPt
+  ? "Emulador desktop do NerdMiner v2: minerador solo de Bitcoin com a interface original da T-Display, Laboratório 3D e curso interativo gamificado."
+  : "A desktop emulator of NerdMiner v2: a solo Bitcoin lottery miner with the original T-Display interface, 3D Lab and gamified interactive course.";
+---
+
+<BaseLayout locale={locale} title={title} description={description} activeNav="home">
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="top">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="label"><span class="idx">v<span class="js-version">0.5.0</span></span> · macOS · Windows · Linux · Headless</span>
+      <h1 class="display">Sandra<span class="slash">/</span><br />MINE</h1>
+      <div class="tag">
+        {isPt ? "Um hash. Um bilhete. Um bloco." : "One hash. One ticket. One block."}
+      </div>
+      <p class="lead">
+        {
+          isPt
+            ? "O minerador-loteria NerdMiner v2, pixel por pixel, como um widget na sua área de trabalho. Minere Bitcoin solo com CPU, GPU ou os dois, defina quanto cada um pode usar e aprenda com o Laboratório 3D e o curso interativo."
+            : "The NerdMiner v2 lottery miner, pixel for pixel, as a tiny widget on your desktop. Solo-mine Bitcoin with your CPU, your GPU or both, cap how much they use, and learn with the 3D Lab and interactive course."
+        }
+      </p>
+      <div class="cta">
+        <a class="btn primary js-hero-dl" href="#download">
+          <iconify-icon icon="solar:download-minimalistic-bold"></iconify-icon>
+          <span class="js-hero-dl-text">{isPt ? "Baixar" : "Download"}</span>
+        </a>
+        <a class="btn" href={p.course}>
+          {isPt ? "Curso interativo + Missões PoW →" : "Interactive course + PoW Quests →"}
+        </a>
+      </div>
+      <div class="os-hint js-os-hint"></div>
+
+      <div class="ticker" aria-live="polite">
+        <div><div class="k"><span class="live-dot"></span>{isPt ? "Altura do bloco" : "Block height"}</div><div class="v" id="t-height">—</div></div>
+        <div><div class="k">{isPt ? "Hashrate da rede" : "Network hashrate"}</div><div class="v" id="t-hash">—</div></div>
+        <div><div class="k">{isPt ? "Dificuldade" : "Difficulty"}</div><div class="v" id="t-diff">—</div></div>
+        <div><div class="k">{isPt ? "Preço do BTC" : "BTC price"}</div><div class="v" id="t-price">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREENS ================= -->
+  <section id="screens" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">01</span> {isPt ? "A interface original" : "The original interface"}</span>
+        <h2 class="display">320<span class="slash">×</span>170 {isPt ? "pixels de esperança" : "pixels of hope"}</h2>
+        <p class="lead">
+          {
+            isPt
+              ? "Os mesmos bitmaps, fontes e coordenadas do firmware NerdMiner v2. Clique na tela para alternar, como no botão da placa de verdade."
+              : "Same bitmaps, same fonts, same coordinates as the NerdMiner v2 firmware. Click the screen to cycle through it, just like the button on the real board."
+          }
+        </p>
+      </div>
+      <div class="screens">
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/screen-miner.png")} alt="Miner screen" width="688" height="504" loading="lazy" />
+          <div class="cap"><span>Miner</span><span>01</span></div>
+          <p>{isPt ? "Hashrate, shares, melhor dificuldade, blocos válidos e status da pool." : "Hashrate, shares, best difficulty, valid blocks and pool status."}</p>
+        </figure>
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/screen-clock.png")} alt="Clock screen" width="688" height="504" loading="lazy" />
+          <div class="cap"><span>Clock</span><span>02</span></div>
+          <p>{isPt ? "Hora local, altura do bloco e preço do BTC." : "Local time, block height and BTC price at a glance."}</p>
+        </figure>
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/screen-global.png")} alt="Global stats screen" width="688" height="504" loading="lazy" />
+          <div class="cap"><span>Global</span><span>03</span></div>
+          <p>{isPt ? "Hashrate da rede, dificuldade, taxas e blocos até o halving." : "Network hashrate, difficulty, fees and blocks to the halving."}</p>
+        </figure>
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/screen-price.png")} alt="BTC price screen" width="688" height="504" loading="lazy" />
+          <div class="cap"><span>Price</span><span>04</span></div>
+          <p>{isPt ? "Preço do BTC em destaque com o bloco atual." : "Big BTC price ticker with the current block."}</p>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LOTTERY ================= -->
+  <section id="lottery" class="lottery">
+    <div class="lottery-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="split">
+        <div class="prose reveal">
+          <span class="label"><span class="idx">02</span> {isPt ? "O que é mineração-loteria?" : "What is lottery mining?"}</span>
+          {
+            isPt ? (
+              <>
+                <h2 class="display">Bilhões de<br />bilhetes.<br />Um <span class="slash">vencedor</span>.</h2>
+                <p>Mais ou menos a cada dez minutos nasce um novo bloco de Bitcoin. Quem cria esse bloco leva a <strong>recompensa: 3,125 BTC mais todas as taxas das transações</strong> dentro dele.</p>
+                <p>Para criar um bloco, o minerador precisa achar um cabeçalho cujo hash SHA-256 duplo fique <strong>abaixo de um alvo</strong> definido pela rede. Não existe atalho nem habilidade: você muda um número (o <em>nonce</em>), calcula o hash, confere e repete. Cada hash é um bilhete de loteria independente.</p>
+                <p>A <strong>mineração-loteria</strong> é jogar <strong>solo</strong>, com uma máquina pequena. A chance é astronomicamente baixa, mas se o seu bilhete ganhar, <strong>a recompensa inteira vai direto para o seu endereço Bitcoin</strong>.</p>
+                <p>Não é investimento. É hobby: você aprende como o Bitcoin funciona vendo acontecer, e tem um bilhete de verdade num sorteio de verdade a cada dez minutos.</p>
+                <ol class="steps">
+                  <li><div><b>A pool envia um trabalho</b><span>Uma pool solo (como a public-pool.io) entrega um modelo de bloco que já paga o seu endereço.</span></div></li>
+                  <li><div><b>Sua máquina calcula hashes</b><span>As threads da CPU e/ou a GPU testam milhões de nonces por segundo, dentro dos limites que você definir.</span></div></li>
+                  <li><div><b>Shares provam o trabalho</b><span>Hashes "bons o bastante" viram shares. No modo solo não pagam nada, mas mostram que você está jogando.</span></div></li>
+                  <li><div><b>Um hash abaixo do alvo ganha</b><span>Se uma share também bater o alvo da rede, é um bloco válido. A pool transmite e a recompensa é sua.</span></div></li>
+                </ol>
+              </>
+            ) : (
+              <>
+                <h2 class="display">Billions of<br />tickets.<br />One <span class="slash">winner</span>.</h2>
+                <p>About every ten minutes, a new Bitcoin block is created. Whoever creates it collects the <strong>block reward: 3.125 BTC plus all the transaction fees</strong> in that block.</p>
+                <p>To create a block, a miner must find a block header whose double SHA-256 hash is <strong>below a target</strong> set by the network. There is no shortcut and no skill: you change a number (the <em>nonce</em>), hash, check, and repeat. Every hash is an independent lottery ticket.</p>
+                <p><strong>Lottery mining</strong> means playing <strong>solo</strong> with a small machine. Your odds are astronomically small, but if your ticket ever wins, <strong>the whole reward goes straight to your Bitcoin address</strong>.</p>
+                <p>It is not an investment. It's a hobby: you learn how Bitcoin works by watching it happen, and you hold a real ticket to a real draw every ten minutes.</p>
+                <ol class="steps">
+                  <li><div><b>The pool sends a job</b><span>A solo pool (like public-pool.io) gives you a block template that already pays your address.</span></div></li>
+                  <li><div><b>Your machine hashes</b><span>CPU threads and/or the GPU try millions of nonces per second, within the limits you set.</span></div></li>
+                  <li><div><b>Shares prove the work</b><span>Hashes that are "good enough" are sent as shares. They don't pay anything in solo mode, but show you are playing.</span></div></li>
+                  <li><div><b>One hash below the target wins</b><span>If a share also beats the network target, it's a valid block. The pool broadcasts it and the reward is yours.</span></div></li>
+                </ol>
+              </>
+            )
+          }
+        </div>
+
+        <aside class="calc reveal" id="calc">
+          <span class="corner tl"></span><span class="corner br"></span>
+          <span class="label"><span class="live-dot"></span> {isPt ? "Chances ao vivo" : "Live odds"}</span>
+          <h3>{isPt ? "Qual a minha chance?" : "What are my odds?"}</h3>
+          <p class="sub">{isPt ? "Usa a dificuldade atual da rede, via mempool.space." : "Uses the current network difficulty from mempool.space."}</p>
+
+          <div class="presets" id="presets">
+            <button type="button" data-h="5e4">NerdMiner ESP32 · 50 kH/s</button>
+            <button type="button" data-h="2.6e7">CPU · 26 MH/s</button>
+            <button type="button" data-h="8e7" class="on">CPU+GPU · 80 MH/s</button>
+            <button type="button" data-h="1e9">GPU · 1 GH/s</button>
+            <button type="button" data-h="2e14">ASIC · 200 TH/s</button>
+          </div>
+          <div class="field">
+            <label for="h-range"><span>Hashrate</span><output id="h-out">80 MH/s</output></label>
+            <input type="range" id="h-range" min="3" max="15" step="0.01" value="7.903" />
+          </div>
+
+          <div class="results">
+            <div><div class="k">{isPt ? "Tempo médio p/ um bloco" : "Avg. time to a block"}</div><div class="v hot" id="r-time">—</div></div>
+            <div><div class="k">{isPt ? "Chance por dia" : "Chance per day"}</div><div class="v" id="r-day">—</div></div>
+            <div><div class="k">{isPt ? "Chance por ano" : "Chance per year"}</div><div class="v" id="r-year">—</div></div>
+            <div><div class="k">{isPt ? "Prêmio se ganhar" : "Prize if you win"}</div><div class="v" id="r-prize">3.125 BTC</div></div>
+          </div>
+          <p class="note">
+            {
+              isPt
+                ? "Hashes esperados por bloco = dificuldade × 2³². Cada hash é independente: dá para ganhar na primeira tentativa, ou nunca. Taxas não incluídas."
+                : "Expected hashes per block = difficulty × 2³². Every hash is independent, so you can win on the very first try, or never. Fees not included."
+            }
+          </p>
+        </aside>
+      </div>
+
+      <div class="compare reveal">
+        <div><div class="big">≈ 6.5 MH/s</div><p>{isPt ? "por thread de CPU num Apple M1, cerca de 130× uma placa NerdMiner real." : "per CPU thread on an Apple M1, about 130× a real NerdMiner board."}</p></div>
+        <div><div class="big">0 BTC</div><p>{isPt ? "enviado a mais ninguém. Sem conta, sem chave privada, sem custódia: o bloco paga o seu endereço direto." : "sent to anyone else. No account, no private key, no custody: the template pays your address directly."}</p></div>
+        <div><div class="big">∞ fun</div><p>{isPt ? "Veja sua melhor dificuldade subir, aprenda Stratum e SHA-256d e tenha um bilhete em todo sorteio." : "Watch your best difficulty climb, learn Stratum and SHA-256d, and keep a ticket in every draw."}</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEATURES ================= -->
+  <section id="features" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">03</span> {isPt ? "Recursos" : "Features"}</span>
+        <h2 class="display">
+          {isPt ? (<>Widget pequeno.<br />Controle <span class="slash">total</span>.</>) : (<>Small widget.<br />Full <span class="slash">control</span>.</>)}
+        </h2>
+      </div>
+      <div class="features">
+        <div class="feature reveal"><iconify-icon icon="solar:cpu-bold-duotone"></iconify-icon>
+          <h3>{isPt ? "CPU, GPU ou os dois" : "CPU, GPU or both"}</h3>
+          <p>{isPt ? "CPU com instruções SHA (ARMv8 / SHA-NI); GPU com compute shader WGSL (Metal, Vulkan, DX12) e OpenCL para ARM Mali." : "CPU with hardware SHA (ARMv8 / SHA-NI); GPU via WGSL compute shader (Metal, Vulkan, DX12) plus OpenCL for ARM Mali."}</p></div>
+        <div class="feature reveal"><iconify-icon icon="solar:tuning-2-bold-duotone"></iconify-icon>
+          <h3>{isPt ? "Limite de uso real" : "Hard usage limits"}</h3>
+          <p>{isPt ? "Threads e % por thread na CPU, % na GPU e proteção térmica no Linux. Mude ao vivo, sem reiniciar." : "Threads and % per thread for CPU, % for GPU, and thermal throttling on Linux. Change live without restarting."}</p></div>
+        <div class="feature reveal"><iconify-icon icon="solar:widget-5-bold-duotone"></iconify-icon>
+          <h3>{isPt ? "Mora na bandeja" : "Lives in the tray"}</h3>
+          <p>{isPt ? "Widget sem bordas, sempre-no-topo, zoom 1×–2,5×. Na bandeja vira um mini painel com ocupação da rede e taxa para pagar agora." : "Borderless widget, always-on-top, zoom 1×–2.5×. Hides to a tray mini-dashboard with network occupancy and live fees."}</p></div>
+        <div class="feature reveal"><iconify-icon icon="solar:server-square-bold-duotone"></iconify-icon>
+          <h3>{isPt ? "Frota & Headless" : "Fleet & Headless"}</h3>
+          <p>{isPt ? "Some o hashrate de várias máquinas na mesma carteira: desktop, Android e binário headless para NAS e Raspberry Pi." : "Combine hashrate across machines on one address: desktop, Android, and a lightweight headless CLI for NAS and Raspberry Pi."}</p></div>
+        <div class="feature reveal"><iconify-icon icon="solar:chart-2-bold-duotone"></iconify-icon>
+          <h3>{isPt ? "Dados da rede ao vivo" : "Live network data"}</h3>
+          <p>{isPt ? "Preço, altura do bloco, hashrate global, taxas e contagem para o halving, via mempool.space." : "Price, block height, global hashrate, fees and halving countdown from mempool.space."}</p></div>
+        <div class="feature reveal"><iconify-icon icon="solar:leaf-bold-duotone"></iconify-icon>
+          <h3>~50 MB RAM</h3>
+          <p>{isPt ? "Rust nativo, binário único, sem runtime. A memória fica estável depois de dias minerando." : "Native Rust, single binary, no runtime. Memory stays flat over days of mining."}</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STATUS (tray) ================= -->
+  <section id="status" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">04</span> {isPt ? "Status na barra de menus" : "Menu bar status"}</span>
+        <h2 class="display">{isPt ? (<>A rede num<br /><span class="slash">relance</span></>) : (<>The network,<br />at a <span class="slash">glance</span></>)}</h2>
+        <p class="lead">
+          {
+            isPt
+              ? "O ícone da bandeja virou um mini painel: status da mineração, ocupação da rede Bitcoin e a taxa recomendada agora."
+              : "The tray icon works as a tiny dashboard: mining status, how busy the Bitcoin network is and the fee to pay right now."
+          }
+        </p>
+      </div>
+
+      <div class="split status-split">
+        <div class="prose reveal">
+          <div class="table-wrap levels" style="margin-top:0">
+            <table>
+              <thead><tr>
+                <th>{isPt ? "Ocupação" : "Occupancy"}</th>
+                <th>{isPt ? "Taxa p/ ~30 min" : "Fee for ~30 min"}</th>
+                <th>{isPt ? "Recomendação" : "Recommendation"}</th>
+              </tr></thead>
+              <tbody>
+                <tr data-level="0"><td>🟢 {isPt ? "Livre" : "Free"}</td><td>≤ 2 sat/vB</td><td>{isPt ? 'Taxa "sem pressa": pagar mais não adianta' : '"No rush" fee, paying more does not help'}</td></tr>
+                <tr data-level="1"><td>🟡 {isPt ? "Moderada" : "Moderate"}</td><td>3–10 sat/vB</td><td>{isPt ? "Taxa de ~30 min" : "~30 min fee"}</td></tr>
+                <tr data-level="2"><td>🟠 {isPt ? "Congestionada" : "Congested"}</td><td>11–50 sat/vB</td><td>{isPt ? "Taxa de ~1 h; taxa baixa pode demorar horas" : "~1 h fee; low fees may take hours"}</td></tr>
+                <tr data-level="3"><td>🔴 {isPt ? "Muito congestionada" : "Severe"}</td><td>&gt; 50 sat/vB</td><td>{isPt ? "Envie só se for urgente" : "Send only if urgent"}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="reveal">
+          <div class="mac">
+            <div class="mac-bar">
+              <span class="mac-apple"><iconify-icon icon="mdi:apple"></iconify-icon></span>
+              <span class="mac-spacer"></span>
+              <span class="mac-item on"><span class="tray-ico"><img src={url("/img/icon.png")} alt="" width="16" height="16" /><i></i></span><span id="mb-title">82.4 MH/s · ⛽ …</span></span>
+              <span class="mac-item muted"><iconify-icon icon="mdi:wifi"></iconify-icon></span>
+              <span class="mac-item muted" id="mb-clock">--:--</span>
+            </div>
+            <div class="mac-menu" aria-label="Tray menu preview">
+              <div class="mrow strong">● Minerando — public-pool.io · 3 h 12</div>
+              <div class="mrow"><b>Hashrate</b><span>82.4 MH/s (CPU 26.1 · GPU 56.3)</span></div>
+              <div class="mrow"><b>Chance hoje</b><span id="m-chance">—</span></div>
+              <div class="msep"></div>
+              <div class="mrow"><b>Bloco</b><span id="m-block">—</span></div>
+              <div class="mrow"><b>Ajuste de dificuldade</b><span id="m-adj">—</span></div>
+              <div class="mrow"><b>BTC</b><span id="m-price">—</span></div>
+              <div class="msep"></div>
+              <div class="mrow strong"><b>REDE BITCOIN</b><span id="m-level">carregando…</span></div>
+              <div class="mrow"><b>Ocupação</b><span><span class="mbar"><i id="m-bar"></i></span> <span id="m-queue">—</span></span></div>
+              <div class="mrow"><b>Mempool</b><span id="m-mempool">—</span></div>
+              <div class="mrow"><b>Próximo bloco</b><span id="m-next">—</span></div>
+              <div class="mrow strong small">TAXA PARA ENVIAR AGORA <span class="dim">(Simples 1→2, SegWit · 141 vB)</span></div>
+              <div class="mrow fee"><b>🚀 Próximo bloco (~10 min)</b><span id="m-f0">—</span></div>
+              <div class="mrow fee"><b>⏱ ~30 min</b><span id="m-f1">—</span></div>
+              <div class="mrow fee"><b>🕐 ~1 hora</b><span id="m-f2">—</span></div>
+              <div class="mrow fee"><b>🐢 Sem pressa</b><span id="m-f3">—</span></div>
+              <div class="mrow rec" id="m-rec">✅ Recomendado: —</div>
+            </div>
+          </div>
+          <p class="mac-note">
+            <span class="live-dot"></span>
+            <span>
+              {
+                isPt
+                  ? "Ao vivo: as linhas da rede usam dados do mempool.space agora, com a mesma lógica do app."
+                  : "Live: network rows use mempool.space data right now, with the app's own logic."
+              }
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LAB & COURSE ================= -->
+  <section id="lab" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">05</span> {isPt ? "Laboratório 3D + Curso Gamificado" : "3D Lab + Gamified Course"}</span>
+        <h2 class="display">{isPt ? (<>Veja a mineração<br /><span class="slash">funcionando</span></>) : (<>Watch mining<br /><span class="slash">actually</span> work</>)}</h2>
+        <p class="lead">
+          {
+            isPt
+              ? "Um tour 3D em oito etapas montado com os hashes reais do seu minerador — agora conectado aos desafios PoW do curso."
+              : "An eight-step 3D tour built from your miner's real hashes — now connected to the course's Proof-of-Work quests."
+          }
+        </p>
+      </div>
+      <div class="screens lab-shots">
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/lab-merkle.jpg")} alt="Mining Lab: Merkle tree" width="1200" height="750" loading="lazy" />
+          <div class="cap"><span>{isPt ? "Bloco candidato" : "Candidate block"}</span><span>2</span></div>
+          <p>{isPt ? "As transações se juntam em pares até uma só raiz de Merkle, e sua recompensa está na coinbase." : "Transactions merge in pairs into one Merkle root, and your reward sits in the coinbase."}</p>
+        </figure>
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/lab-sha.jpg")} alt="Mining Lab: double SHA-256" width="1200" height="750" loading="lazy" />
+          <div class="cap"><span>{isPt ? "SHA-256 duplo" : "Double SHA-256"}</span><span>5</span></div>
+          <p>{isPt ? "Some 1 ao nonce e veja cerca de metade dos 256 bits virar. É por isso que não existe atalho." : "Add 1 to the nonce and see about half of the 256 bits flip. That is why there is no shortcut."}</p>
+        </figure>
+        <figure class="screen-card reveal" style="margin:0">
+          <img src={url("/img/lab-race.jpg")} alt="Mining Lab: you against the network" width="1200" height="750" loading="lazy" />
+          <div class="cap"><span>{isPt ? "A corrida" : "The race"}</span><span>7</span></div>
+          <p>{isPt ? "A rede inteira contra você, com a sua fatia real e as suas chances reais." : "The whole network against you, with your real share and your real odds."}</p>
+        </figure>
+      </div>
+
+      <div class="course-cta reveal">
+        <div>
+          <span class="label"><span class="idx">{isPt ? "Grátis" : "Free"}</span> {isPt ? "Curso + Missões PoW" : "Course + PoW Quests"}</span>
+          <h3>{isPt ? "Aprenda no navegador e destrave módulos minerando de verdade" : "Learn in your browser and unlock advanced modules by mining"}</h3>
+          <p class="muted">
+            {
+              isPt
+                ? "9 lições animadas abertas no navegador + 3 módulos práticos avançados (Midstate/GPU, Stratum v1 e Headless/Nó Próprio) desbloqueados por provas criptográficas reais no Laboratório 3D ou na pool."
+                : "9 open animated browser lessons + 3 advanced hands-on modules (Midstate/GPU, Stratum v1, and Headless/Own Node) unlocked with real cryptographic proofs from the 3D Lab or a solo pool."
+            }
+          </p>
+        </div>
+        <a class="btn primary" href={p.course}>{isPt ? "Abrir o curso" : "Open the course"} →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DOWNLOAD ================= -->
+  <section id="download" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">06</span> Download</span>
+        <h2 class="display">{isPt ? (<>Pegue seu<br /><span class="slash">bilhete</span></>) : (<>Get your<br /><span class="slash">ticket</span></>)}</h2>
+        <p class="lead">
+          {isPt ? "Livre e open source (MIT). Versão mais recente: " : "Free and open source (MIT). Latest release: "}
+          <b class="js-version-full">v0.5.0</b>
+        </p>
+      </div>
+
+      <div class="downloads">
+        <div class="dl reveal" data-os="mac">
+          <span class="badge">{isPt ? "Seu sistema" : "Your system"}</span>
+          <iconify-icon class="os" icon="mdi:apple"></iconify-icon>
+          <h3>macOS</h3>
+          <div class="meta">Apple Silicon + Intel · macOS 11+ · .dmg</div>
+          <div class="file js-file">SandraMine-…-macos-universal.dmg</div>
+          <a class="btn primary js-link" href="https://github.com/tnarnold/sandra-mine/releases/latest">
+            <iconify-icon icon="solar:download-minimalistic-bold"></iconify-icon>
+            <span>{isPt ? "Baixar" : "Download"}</span>
+          </a>
+        </div>
+        <div class="dl reveal" data-os="win">
+          <span class="badge">{isPt ? "Seu sistema" : "Your system"}</span>
+          <iconify-icon class="os" icon="mdi:microsoft-windows"></iconify-icon>
+          <h3>Windows</h3>
+          <div class="meta">x86_64 · Windows 10/11 · .zip</div>
+          <div class="file js-file">SandraMine-…-windows-x86_64.zip</div>
+          <a class="btn primary js-link" href="https://github.com/tnarnold/sandra-mine/releases/latest">
+            <iconify-icon icon="solar:download-minimalistic-bold"></iconify-icon>
+            <span>{isPt ? "Baixar" : "Download"}</span>
+          </a>
+        </div>
+        <div class="dl reveal" data-os="linux">
+          <span class="badge">{isPt ? "Seu sistema" : "Your system"}</span>
+          <iconify-icon class="os" icon="mdi:linux"></iconify-icon>
+          <h3>Linux</h3>
+          <div class="meta">x86_64 · X11 / Wayland · .tar.gz</div>
+          <div class="file js-file">SandraMine-…-linux-x86_64.tar.gz</div>
+          <a class="btn primary js-link" href="https://github.com/tnarnold/sandra-mine/releases/latest">
+            <iconify-icon icon="solar:download-minimalistic-bold"></iconify-icon>
+            <span>{isPt ? "Baixar" : "Download"}</span>
+          </a>
+        </div>
+      </div>
+
+      <details class="versions reveal" id="versions">
+        <summary>{isPt ? "Todas as versões (inclui Headless para servidores e Raspberry Pi)" : "All versions (includes Headless for servers and Raspberry Pi)"}</summary>
+        <div id="ver-list"><div class="ver"><a href="https://github.com/tnarnold/sandra-mine/releases">github.com/tnarnold/sandra-mine/releases</a></div></div>
+      </details>
+
+      <p class="src-note reveal">
+        {isPt ? "Prefere compilar do código-fonte? Só precisa do Rust estável:" : "Prefer to build from source? You only need stable Rust:"}
+      </p>
+      <pre class="reveal">git clone https://github.com/tnarnold/sandra-mine
+cd sandra-mine
+cargo run --release</pre>
+    </div>
+  </section>
+
+  <!-- ================= SETUP ================= -->
+  <section id="setup" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">07</span> {isPt ? "Configuração" : "Setup"}</span>
+        <h2 class="display">{isPt ? (<>Minerando em<br />2 <span class="slash">minutos</span></>) : (<>Mining in<br />2 <span class="slash">minutes</span></>)}</h2>
+      </div>
+      <div class="setup">
+        <div class="step reveal">
+          <div class="num">01</div>
+          <h3>{isPt ? "Instale e abra" : "Install and open"}</h3>
+          <p>{isPt ? "macOS: arraste o .dmg para Aplicativos. Windows: extraia o .zip e rode sandra-mine.exe. Linux: rode ./install.sh ou ./sandra-mine." : "macOS: drag from .dmg to Applications. Windows: extract .zip and run sandra-mine.exe. Linux: run ./install.sh or ./sandra-mine."}</p>
+        </div>
+        <div class="step reveal">
+          <div class="num">02</div>
+          <h3>{isPt ? "Cole seu endereço BTC" : "Paste your BTC address"}</h3>
+          <p>{isPt ? "Na primeira execução o painel ⚙ abre sozinho. Informe seu endereço público de recebimento (bc1…, 3… ou 1…) e clique em Salvar e reconectar." : "On first launch the ⚙ panel opens. Paste your public receiving address (bc1…, 3… or 1…) and click Save and reconnect."}</p>
+          <img src={url("/img/settings.png")} alt="Settings panel" loading="lazy" />
+        </div>
+        <div class="step reveal">
+          <div class="num">03</div>
+          <h3>{isPt ? "Escolha CPU, GPU ou os dois" : "Choose CPU, GPU or both"}</h3>
+          <p>{isPt ? "Ajuste threads e % por thread na CPU, e % da GPU ao vivo sem reiniciar." : "Adjust CPU threads, % per thread, and GPU % live without restarting."}</p>
+        </div>
+        <div class="step reveal">
+          <div class="num">04</div>
+          <h3>{isPt ? "Espere a bolinha verde" : "Watch the green dot"}</h3>
+          <p>{isPt ? "Quando a bolinha ficar verde na tela Miner, a pool conectou. Aí é só esconder na bandeja ou abrir o Laboratório 3D." : "When the dot turns green on the Miner screen, the pool is connected. Hide it in the tray or open the 3D Lab."}</p>
+        </div>
+      </div>
+
+      <div class="callout reveal">
+        <iconify-icon icon="solar:shield-warning-bold-duotone"></iconify-icon>
+        <div>
+          <p>
+            {
+              isPt
+                ? "Bolinha vermelha? Quase sempre é firewall bloqueando saída nas portas 21496 (public-pool.io) ou 3333 (solo.ckpool.org). Não precisa de UPnP nem redirecionamento de portas."
+                : "Red dot? Usually an outbound firewall blocking port 21496 (public-pool.io) or 3333 (solo.ckpool.org). No UPnP or port forwarding needed."
+            }
+          </p>
+          <p><a href={p.manual}>{isPt ? "Leia o manual completo →" : "Read the full user manual →"}</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section id="faq" class="rule">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label"><span class="idx">08</span> FAQ</span>
+        <h2 class="display">{isPt ? (<>Respostas <span class="slash">honestas</span></>) : (<>Honest <span class="slash">answers</span></>)}</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>{isPt ? "Vou ganhar dinheiro?" : "Will I make money?"}</summary>
+          <div class="a"><p>{isPt ? "Quase certamente não. Minerar solo com um computador é uma loteria com chances muito baixas; faça por diversão e aprendizado." : "Almost certainly not. Solo mining with a computer is a lottery with very long odds; do it for fun and learning."}</p></div>
+        </details>
+        <details>
+          <summary>{isPt ? "Preciso de chave privada, conta ou KYC?" : "Do I need a private key, an account or KYC?"}</summary>
+          <div class="a"><p>{isPt ? "Não. Você só informa um endereço público de recebimento. Nunca cole chave privada ou seed phrase em nenhum lugar." : "No. You only give the pool a public receiving address. Never paste a private key or seed phrase anywhere."}</p></div>
+        </details>
+        <details>
+          <summary>{isPt ? "Como funciona o curso gamificado?" : "How does the gamified course work?"}</summary>
+          <div class="a"><p>{isPt ? "As 9 lições fundamentais são abertas no navegador. Os 3 módulos avançados são destravados com provas reais de mineração (Proof of Work no Laboratório 3D/CLI ou shares na pool), sem precisar criar conta." : "The 9 foundational lessons are open in your browser. The 3 advanced modules are unlocked with real mining proofs (Proof of Work in the 3D Lab/CLI or pool shares), with no account needed."}</p></div>
+        </details>
+        <details>
+          <summary>{isPt ? "Este é o NerdMiner oficial?" : "Is this the official NerdMiner?"}</summary>
+          <div class="a"><p>{isPt ? "Não. É um projeto independente que reutiliza a interface do NerdMiner v2 da BitMaker (licença MIT)." : "No. It is an independent project reusing the NerdMiner v2 interface by BitMaker (MIT license)."}</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= IN MEMORIAM ================= -->
+  <section id="sandra" class="memorial rule">
+    <div class="wrap reveal">
+      <figure class="memorial-photo">
+        <img src={url("/img/sandra.jpg")} alt="Sandra Arnold Bandeira" width="800" height="800" loading="lazy" />
+      </figure>
+      <div class="memorial-text">
+        <span class="label"><span class="idx">♡</span> {isPt ? "Em memória" : "In memoriam"}</span>
+        <h2 class="display">Sandra Arnold Bandeira</h2>
+        <p class="memorial-sub">
+          {
+            isPt
+              ? "Uma homenagem à minha irmã, cuja dedicação, sensibilidade e amor por ensinar continuam inspirando este projeto."
+              : "A tribute to my sister, whose dedication, sensitivity and love of teaching keep inspiring this project."
+          }
+        </p>
+        <blockquote class="memorial-quote">
+          {
+            isPt
+              ? "Porque existem pessoas que continuam ensinando, mesmo depois de partir."
+              : "Because some people keep teaching, even after they are gone."
+          }
+        </blockquote>
+        <a class="btn" href={p.sandra}>
+          {isPt ? "Ler a história completa" : "Read the full story"} →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <div id="landing-boot" data-locale={locale} hidden></div>
+  <script>
+    import { initLanding } from "@/lib/landing";
+    const boot = document.getElementById("landing-boot");
+    const loc = boot?.getAttribute("data-locale") === "en" ? "en" : "pt";
+    initLanding(loc);
+  </script>
+</BaseLayout>

@@ -1,0 +1,262 @@
+---
+import "@/styles/course.css";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PassportBar from "@/components/PassportBar.astro";
+import { paths, type Locale } from "@/lib/i18n";
+import { LESSON_SLUGS } from "@/lib/course/lessons/slugs.js";
+import { LESSONS } from "@/lib/course/lessons/index.js";
+import ptDict from "@/lib/course/i18n/pt-BR.js";
+import enDict from "@/lib/course/i18n/en.js";
+import { ADVANCED_MODULES } from "@/lib/advancedLessons";
+import { QUEST_BY_ID } from "@/lib/quests";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+const dict = (isPt ? ptDict : enDict) as any;
+
+const title = dict.ui.page_title;
+const description = dict.ui.page_description;
+
+const basicLessons = LESSON_SLUGS.map((slug, i) => {
+  const mod = LESSONS.find((l) => l.slug === slug)?.module;
+  return {
+    slug,
+    num: String(i + 1).padStart(2, "0"),
+    title: dict.lessons[slug]?.title || slug,
+    summary: dict.lessons[slug]?.summary || "",
+    steps: mod ? mod.steps.length : 0,
+  };
+});
+
+const browserQuest = QUEST_BY_ID["browser-pow"];
+---
+
+<BaseLayout locale={locale} title={title} description={description} activeNav="course" scrolledNav={true}>
+  <main id="app">
+    <section class="home wrap">
+      <span class="label">
+        <span class="idx">{dict.ui.free}</span> {isPt ? "Curso Animado + Missões PoW" : "Animated Course + PoW Quests"}
+      </span>
+      <h1 class="display">{dict.ui.home_title}</h1>
+      <div class="lead">
+        <p>
+          {
+            isPt
+              ? "9 lições animadas abertas no navegador com hashes reais, mais 3 módulos avançados desbloqueados com provas reais de mineração no Laboratório 3D do SandraMine ou na pool."
+              : "9 open animated browser lessons with real hashes, plus 3 hands-on advanced modules unlocked with real mining proofs from SandraMine's 3D Lab or a solo pool."
+          }
+        </p>
+      </div>
+
+      <PassportBar locale={locale} />
+
+      <div class="cta" style="margin:24px 0 36px">
+        <a class="btn primary" id="course-start-cta" href={p.lesson(basicLessons[0].slug)}>
+          {dict.ui.start} →
+        </a>
+        <a class="btn" href="#advanced">
+          {isPt ? "Ver Missões Avançadas ↓" : "View Advanced Quests ↓"}
+        </a>
+      </div>
+
+      <ol class="cards" id="basic-cards">
+        {basicLessons.map((l) => (
+          <li>
+            <a class="card" href={p.lesson(l.slug)} data-lesson-card={l.slug} data-steps={l.steps}>
+              <span class="n">{l.num}</span>
+              <span class="q">{l.title}</span>
+              <span class="s">{l.summary}</span>
+              <span class="b" data-lesson-badge={l.slug}>
+                {isPt ? `${l.steps} passos` : `${l.steps} steps`}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <!-- Browser Mini-Quest (M0) -->
+      <div class="mini-quest" id="browser-quest" data-locale={locale}>
+        <div>
+          <span class="label"><span class="idx">M0</span> {isPt ? "Desafio no Navegador · 14 bits" : "Browser Challenge · 14 bits"}</span>
+          <h3>{browserQuest.copy[locale].title}</h3>
+          <p>{browserQuest.copy[locale].primaryHow}</p>
+        </div>
+        <button type="button" class="btn primary" id="mine-browser-btn">
+          {isPt ? "Minerar 14 bits agora" : "Mine 14 bits now"}
+        </button>
+        <div class="proof-out" id="browser-proof-out"></div>
+      </div>
+
+      <!-- Advanced Track -->
+      <div class="track-head" id="advanced">
+        <div>
+          <span class="label"><span class="idx">PoW</span> {isPt ? "Trilha Avançada · Mão na Massa" : "Advanced Track · Hands-On"}</span>
+          <h2>{isPt ? "Missões do Minerador" : "Miner Quests"}</h2>
+        </div>
+        <p>
+          {
+            isPt
+              ? "Cada módulo abaixo exige uma prova real: mineração no Laboratório 3D do SandraMine, share ativo na pool ou CLI headless."
+              : "Each module below requires real proof: mining in SandraMine's 3D Lab, an active pool share, or the headless CLI."
+          }
+        </p>
+      </div>
+
+      <ol class="cards" id="adv-cards">
+        {ADVANCED_MODULES.map((m) => (
+          <li>
+            <a
+              class="card locked"
+              href={p.lesson(m.slug)}
+              data-adv-card={m.slug}
+              data-quest-id={m.questId}
+            >
+              <span class="n">{String(m.number).padStart(2, "0")}</span>
+              <span class="q">{m.copy[locale].title}</span>
+              <span class="s">{m.copy[locale].summary}</span>
+              <span class="b lock" data-adv-badge={m.questId}>
+                {isPt ? "🔒 Requer Missão" : "🔒 Quest Required"}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <div class="course-cta" style="margin-top:42px">
+        <div>
+          <span class="label"><span class="idx">★</span> {isPt ? "Certificado Verificável" : "Verifiable Certificate"}</span>
+          <h3>{isPt ? "Conclua as 3 missões avançadas e gere seu Certificado PoW" : "Complete all 3 advanced quests to mint your PoW Certificate"}</h3>
+          <p class="muted" id="cert-progress-note">
+            {isPt ? "0 de 3 missões concluídas." : "0 of 3 quests completed."}
+          </p>
+        </div>
+        <a class="btn primary" href={p.certificate}>{isPt ? "Abrir Certificado" : "Open Certificate"} →</a>
+      </div>
+    </section>
+  </main>
+
+  <div id="course-hub-boot" data-locale={locale} hidden></div>
+  <script>
+    import {
+      loadPassport,
+      isQuestCompleted,
+      recordPowReceipt,
+      advancedQuestsDone,
+    } from "@/lib/passport";
+    import { buildChallengeHeader, formatReceipt, leadingZeroBits } from "@/lib/pow";
+    import { sha256d, displayHex } from "@/lib/course/sha256.js";
+    import { QUEST_BY_ID, type QuestId } from "@/lib/quests";
+
+    const boot = document.getElementById("course-hub-boot");
+    const isPt = boot?.getAttribute("data-locale") === "pt";
+
+    function syncHub() {
+      const p = loadPassport();
+      // Basic lessons progress
+      document.querySelectorAll<HTMLAnchorElement>("[data-lesson-card]").forEach((card) => {
+        const slug = card.getAttribute("data-lesson-card")!;
+        const total = Number(card.getAttribute("data-steps") || "0");
+        const st = p.lessons[slug];
+        const badge = card.querySelector<HTMLElement>("[data-lesson-badge]");
+        if (!badge || !st) return;
+        if (st.done) {
+          badge.classList.add("ok");
+          badge.textContent = isPt ? "✓ Concluída" : "✓ Done";
+        } else {
+          badge.textContent = `${st.max}/${total}`;
+        }
+      });
+
+      // Advanced cards lock state
+      document.querySelectorAll<HTMLAnchorElement>("[data-adv-card]").forEach((card) => {
+        const qid = card.getAttribute("data-quest-id") as QuestId;
+        const done = isQuestCompleted(p, qid);
+        card.classList.toggle("locked", !done);
+        card.classList.toggle("unlocked", done);
+        const badge = card.querySelector<HTMLElement>("[data-adv-badge]");
+        if (badge) {
+          badge.classList.toggle("ok", done);
+          badge.classList.toggle("lock", !done);
+          badge.textContent = done
+            ? (isPt ? "✓ Desbloqueado" : "✓ Unlocked")
+            : (isPt ? "🔒 Bloqueado · Completar Missão" : "🔒 Locked · Complete Quest");
+        }
+      });
+
+      // Browser mini-quest
+      const out = document.getElementById("browser-proof-out");
+      const btn = document.getElementById("mine-browser-btn") as HTMLButtonElement | null;
+      const m0 = p.proofs["browser-pow"];
+      if (out && btn && m0?.method === "pow" && isQuestCompleted(p, "browser-pow")) {
+        btn.textContent = isPt ? "✓ Concluído (Minerar de novo)" : "✓ Completed (Mine again)";
+        out.textContent = isPt
+          ? `Prova salva (${m0.zeroBits} bits zero): ${m0.receipt} · hash ${m0.hashHex.slice(0, 20)}…`
+          : `Proof saved (${m0.zeroBits} zero bits): ${m0.receipt} · hash ${m0.hashHex.slice(0, 20)}…`;
+      }
+
+      // Certificate progress
+      const doneCount = advancedQuestsDone(p).length;
+      const certNote = document.getElementById("cert-progress-note");
+      if (certNote) {
+        certNote.textContent = isPt
+          ? `${doneCount} de 3 missões avançadas concluídas.`
+          : `${doneCount} of 3 advanced quests completed.`;
+      }
+    }
+
+    // Async chunked 14-bit browser miner so UI animates smoothly
+    const mineBtn = document.getElementById("mine-browser-btn") as HTMLButtonElement | null;
+    const proofOut = document.getElementById("browser-proof-out");
+    let mining = false;
+    mineBtn?.addEventListener("click", () => {
+      if (mining || !proofOut) return;
+      mining = true;
+      mineBtn.disabled = true;
+      const p = loadPassport();
+      const q = QUEST_BY_ID["browser-pow"];
+      const header = buildChallengeHeader(q.powQuest, p.id, 0, 0);
+      const dv = new DataView(header.buffer);
+      let nonce = Math.floor(Math.random() * 100000);
+      let tries = 0;
+
+      function step() {
+        for (let i = 0; i < 600; i++) {
+          dv.setUint32(76, nonce >>> 0, true);
+          const h = sha256d(header);
+          const z = leadingZeroBits(h);
+          tries++;
+          if (z >= q.powBits) {
+            const receipt = formatReceipt({
+              quest: q.powQuest,
+              bits: q.powBits,
+              passportId: p.id,
+              en2: 0,
+              nonce: nonce >>> 0,
+            });
+            recordPowReceipt("browser-pow", receipt);
+            proofOut!.textContent = isPt
+              ? `✓ Encontrado em ${tries.toLocaleString("pt-BR")} hashes (${z} bits)! Recibo: ${receipt} · ${displayHex(h).slice(0, 20)}…`
+              : `✓ Found in ${tries.toLocaleString("en-US")} hashes (${z} bits)! Receipt: ${receipt} · ${displayHex(h).slice(0, 20)}…`;
+            mining = false;
+            mineBtn!.disabled = false;
+            return;
+          }
+          nonce = (nonce + 1) >>> 0;
+        }
+        proofOut!.textContent = isPt
+          ? `Minerando no navegador… ${tries.toLocaleString("pt-BR")} hashes testados (nonce ${nonce})`
+          : `Mining in browser… ${tries.toLocaleString("en-US")} hashes tried (nonce ${nonce})`;
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+
+    window.addEventListener("passport:change", syncHub);
+    syncHub();
+  </script>
+</BaseLayout>

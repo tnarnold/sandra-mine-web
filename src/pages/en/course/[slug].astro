@@ -1,0 +1,13 @@
+---
+import CourseLessonPage from "@/components/CourseLessonPage.astro";
+import { LESSON_SLUGS } from "@/lib/course/lessons/slugs.js";
+import { ADVANCED_MODULES } from "@/lib/advancedLessons";
+
+export function getStaticPaths() {
+  const all = [...LESSON_SLUGS, ...ADVANCED_MODULES.map((m) => m.slug)];
+  return all.map((slug) => ({ params: { slug } }));
+}
+
+const { slug } = Astro.params;
+---
+<CourseLessonPage locale="en" slug={slug!} />

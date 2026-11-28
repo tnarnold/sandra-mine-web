@@ -1,0 +1,102 @@
+---
+import "@/styles/global.css";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import { htmlLang, url, type Locale } from "@/lib/i18n";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  ogImage?: string;
+  ogType?: "website" | "article";
+  activeNav?: "home" | "course" | "sandra";
+  scrolledNav?: boolean;
+  extraCourseCss?: boolean;
+}
+
+const {
+  locale,
+  title,
+  description,
+  ogImage = "/img/og-1200.jpg",
+  ogType = "website",
+  activeNav = "home",
+  scrolledNav = false,
+} = Astro.props;
+
+const site = Astro.site ?? new URL("https://tnarnold.github.io");
+const canonicalUrl = new URL(Astro.url.pathname, site).toString();
+const ogImageUrl = new URL(url(ogImage), site).toString();
+const bgVars = `--hero-bg:url('${url("/img/hero.jpg")}');--lottery-bg:url('${url("/img/lottery.jpg")}')`;
+---
+
+<!doctype html>
+<html lang={htmlLang(locale)} style={bgVars}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#050505" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:site_name" content="SandraMine" />
+    <meta property="og:locale" content={locale === "pt" ? "pt_BR" : "en_US"} />
+    <meta property="og:locale:alternate" content={locale === "pt" ? "en_US" : "pt_BR"} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/png" href={url("/img/icon.png")} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2.1.0/dist/iconify-icon.min.js" defer></script>
+    <slot name="head" />
+  </head>
+  <body>
+    <Nav locale={locale} active={activeNav} scrolled={scrolledNav} />
+    <slot />
+    <Footer locale={locale} />
+    <script>
+      const nav = document.getElementById("nav");
+      if (nav) {
+        const btn = nav.querySelector(".menu-btn");
+        const setOpen = (open: boolean) => {
+          nav.classList.toggle("open", open);
+          btn?.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+        btn?.addEventListener("click", () => setOpen(!nav.classList.contains("open")));
+        nav.addEventListener("click", (e) => {
+          if ((e.target as Element)?.closest(".nav-links a")) setOpen(false);
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") setOpen(false);
+        });
+        window.addEventListener("resize", () => {
+          if (window.innerWidth > 1000) setOpen(false);
+        });
+        if (!nav.dataset.alwaysScrolled) {
+          const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 40);
+          window.addEventListener("scroll", onScroll, { passive: true });
+          onScroll();
+        }
+      }
+      // Save chosen language preference when switching locale links
+      document.querySelectorAll("[data-locale-link]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const code = el.getAttribute("data-locale-link");
+          if (code) {
+            try { localStorage.setItem("lang", code); } catch {}
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

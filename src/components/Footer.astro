@@ -1,0 +1,38 @@
+---
+import { paths, url, type Locale } from "@/lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const p = paths(locale);
+const isPt = locale === "pt";
+---
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href={p.home} style="color:var(--text)">
+        <img src={url("/img/icon.png")} alt="" width="24" height="24" />Sandra<span class="slash">/</span>MINE
+      </a>
+      <p style="margin:12px 0 0;max-width:420px">
+        {
+          isPt
+            ? "Licença MIT. Interface baseada no NerdMiner v2 © 2023 BitMaker (MIT). Dados da rede por mempool.space. Sem vínculo com o projeto original."
+            : "MIT licensed. Interface based on NerdMiner v2 © 2023 BitMaker (MIT). Network data by mempool.space. Not affiliated with the original project."
+        }
+      </p>
+    </div>
+    <div class="cols">
+      <a href="https://github.com/tnarnold/sandra-mine">GitHub</a>
+      <a href="https://github.com/tnarnold/sandra-mine/releases">Releases</a>
+      <a href={p.manual}>Manual</a>
+      <a href={p.course}>{isPt ? "Curso" : "Course"}</a>
+      <a href={p.certificate}>{isPt ? "Certificado PoW" : "PoW Certificate"}</a>
+      <a href={p.sandra}>{isPt ? "Em memória de Sandra" : "In memory of Sandra"}</a>
+      <a href="https://github.com/BitMaker-hub/NerdMiner_v2">NerdMiner v2</a>
+      <a href="https://gobtc.com.br">Go BTC</a>
+    </div>
+  </div>
+</footer>

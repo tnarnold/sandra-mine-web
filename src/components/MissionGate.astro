@@ -1,0 +1,226 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { QUEST_BY_ID, type QuestId } from "@/lib/quests";
+
+interface Props {
+  locale: Locale;
+  questId: QuestId;
+}
+
+const { locale, questId } = Astro.props;
+const q = QUEST_BY_ID[questId];
+const copy = q.copy[locale];
+const isPt = locale === "pt";
+---
+
+<section class="gate-box" id="mission-gate" data-quest-id={questId} data-locale={locale}>
+  <span class="label"><span class="idx">🔒</span> {isPt ? "Módulo Bloqueado · Missão Prática" : "Locked Module · Practical Quest"}</span>
+  <h2>{copy.title}</h2>
+  <p class="lead" style="margin:0">{copy.summary}</p>
+
+  <div class="gate-grid">
+    {q.poolCheck && (
+      <div class="gate-card">
+        <h3>{isPt ? "Caminho Principal · Verificar na Pool Pública" : "Primary Path · Verify on Public Pool"}</h3>
+        <p>{copy.primaryHow}</p>
+        <div class="pfield">
+          <label for="pool-select">{isPt ? "Pool utilizada" : "Pool"}</label>
+          <select id="pool-select" style="width:100%;background:#0a0a0c;color:var(--text);border:1px solid var(--line);font:400 13px var(--mono);padding:10px 12px;margin-bottom:10px">
+            <option value="public-pool">public-pool.io</option>
+            <option value="ckpool">solo.ckpool.org</option>
+          </select>
+          <label for="btc-addr">{isPt ? "Endereço BTC (somente leitura)" : "BTC Address (read-only)"}</label>
+          <input type="text" id="btc-addr" placeholder="bc1q..." autocomplete="off" />
+          <div class="row">
+            <button type="button" class="btn primary" id="verify-pool-btn">
+              {isPt ? "Consultar pool e desbloquear" : "Check pool & unlock"}
+            </button>
+          </div>
+          <div class="pmsg" id="pool-msg"></div>
+        </div>
+      </div>
+    )}
+
+    <div class="gate-card">
+      <h3>
+        {q.poolCheck
+          ? (isPt ? `Rota Alternativa Offline · PoW (${q.powBits} bits)` : `Offline Fallback · PoW (${q.powBits} bits)`)
+          : (isPt ? `Desafio PoW no Laboratório 3D / CLI (${q.powBits} bits)` : `3D Lab / CLI PoW Challenge (${q.powBits} bits)`)}
+      </h3>
+      <p>{q.poolCheck ? copy.altHow : copy.primaryHow}</p>
+
+      <div class="code-box">
+        <span id="challenge-code">SM1:…</span>
+        <button type="button" class="btn" id="copy-challenge-btn">{isPt ? "Copiar" : "Copy"}</button>
+      </div>
+
+      <p class="mono" style="font-size:12px;color:var(--dim);margin-bottom:14px">
+        CLI: <code id="cli-cmd">sandra-mine-headless --challenge …</code>
+      </p>
+
+      <div class="pfield">
+        <label for="receipt-input">{isPt ? "Cole o recibo retornado pelo app (SM1:...:en2:nonce)" : "Paste receipt from the app (SM1:...:en2:nonce)"}</label>
+        <input type="text" id="receipt-input" placeholder="SM1:...:0:1a2b3c4d" autocomplete="off" />
+        <div class="row">
+          <button type="button" class="btn primary" id="verify-pow-btn">
+            {isPt ? "Validar recibo PoW" : "Verify PoW receipt"}
+          </button>
+        </div>
+        <div class="pmsg" id="pow-msg"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    loadPassport,
+    challengeForQuest,
+    isQuestCompleted,
+    recordPowReceipt,
+    recordPoolProof,
+  } from "@/lib/passport";
+  import { QUEST_BY_ID, type QuestId } from "@/lib/quests";
+
+  const gate = document.getElementById("mission-gate");
+  const content = document.getElementById("unlocked-content");
+  const banner = document.getElementById("proof-banner");
+
+  if (gate) {
+    const questId = gate.getAttribute("data-quest-id") as QuestId;
+    const isPt = gate.getAttribute("data-locale") === "pt";
+    const q = QUEST_BY_ID[questId];
+
+    const challengeEl = document.getElementById("challenge-code")!;
+    const cliEl = document.getElementById("cli-cmd")!;
+    const copyBtn = document.getElementById("copy-challenge-btn")!;
+    const receiptInput = document.getElementById("receipt-input") as HTMLInputElement;
+    const powBtn = document.getElementById("verify-pow-btn")!;
+    const powMsg = document.getElementById("pow-msg")!;
+
+    const poolSelect = document.getElementById("pool-select") as HTMLSelectElement | null;
+    const addrInput = document.getElementById("btc-addr") as HTMLInputElement | null;
+    const poolBtn = document.getElementById("verify-pool-btn") as HTMLButtonElement | null;
+    const poolMsg = document.getElementById("pool-msg");
+
+    // Allow deep-link return: ?proof=SM1:...
+    const params = new URLSearchParams(window.location.search);
+    const urlProof = params.get("proof");
+    if (urlProof) {
+      const res = recordPowReceipt(questId, urlProof);
+      if (res.ok) {
+        params.delete("proof");
+        const cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "");
+        history.replaceState(null, "", cleanUrl);
+      }
+    }
+
+    function sync() {
+      const p = loadPassport();
+      const ch = challengeForQuest(p, questId);
+      challengeEl.textContent = ch;
+      cliEl.textContent = `sandra-mine-headless --challenge ${ch}`;
+      const unlocked = isQuestCompleted(p, questId);
+      gate!.hidden = unlocked;
+      if (content) content.hidden = !unlocked;
+      if (banner && unlocked) {
+        const pr = p.proofs[questId];
+        if (pr?.method === "pow") {
+          banner.innerHTML = isPt
+            ? `<span>✓ Desbloqueado por Proof of Work (${pr.zeroBits} bits zero)</span><span>hash: ${pr.hashHex.slice(0, 16)}…</span>`
+            : `<span>✓ Unlocked via Proof of Work (${pr.zeroBits} leading zero bits)</span><span>hash: ${pr.hashHex.slice(0, 16)}…</span>`;
+        } else if (pr?.method === "pool") {
+          banner.innerHTML = isPt
+            ? `<span>✓ Desbloqueado via ${pr.pool} (${pr.workers} worker(s) · bestDiff ${pr.bestDiff.toFixed(2)})</span><span>${pr.addressHint}</span>`
+            : `<span>✓ Unlocked via ${pr.pool} (${pr.workers} worker(s) · bestDiff ${pr.bestDiff.toFixed(2)})</span><span>${pr.addressHint}</span>`;
+        }
+      }
+    }
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(challengeEl.textContent || "");
+        copyBtn.textContent = isPt ? "Copiado ✓" : "Copied ✓";
+        setTimeout(() => (copyBtn.textContent = isPt ? "Copiar" : "Copy"), 1800);
+      } catch {}
+    });
+
+    powBtn.addEventListener("click", () => {
+      const res = recordPowReceipt(questId, receiptInput.value);
+      if (!res.ok) {
+        powMsg.className = "pmsg err";
+        const reasons: Record<string, string> = isPt
+          ? {
+              invalid_format: "Formato inválido. Esperado: SM1:quest:bits:passport:en2:nonce",
+              wrong_quest: "Esse recibo pertence a outra missão.",
+              wrong_passport: "Esse recibo foi minerado para outro ID de Passaporte.",
+              bits_too_low: `Dificuldade abaixo do exigido (${q.powBits} bits).`,
+              insufficient_pow: `Hash encontrado teve apenas ${res.zeroBits ?? 0} bits zero (precisa de ${q.powBits}).`,
+            }
+          : {
+              invalid_format: "Invalid format. Expected: SM1:quest:bits:passport:en2:nonce",
+              wrong_quest: "This receipt belongs to a different quest.",
+              wrong_passport: "This receipt was mined for another Passport ID.",
+              bits_too_low: `Difficulty below required (${q.powBits} bits).`,
+              insufficient_pow: `Hash only had ${res.zeroBits ?? 0} leading zero bits (need ${q.powBits}).`,
+            };
+        powMsg.textContent = reasons[res.reason || "invalid_format"] || reasons.invalid_format;
+        return;
+      }
+      powMsg.className = "pmsg ok";
+      powMsg.textContent = isPt
+        ? `Prova válida (${res.zeroBits} bits)! Módulo desbloqueado.`
+        : `Valid proof (${res.zeroBits} bits)! Module unlocked.`;
+    });
+
+    poolBtn?.addEventListener("click", async () => {
+      if (!addrInput || !poolSelect || !poolMsg || !q.poolCheck) return;
+      const address = addrInput.value.trim();
+      const pool = poolSelect.value as "public-pool" | "ckpool";
+      if (address.length < 20) {
+        poolMsg.className = "pmsg err";
+        poolMsg.textContent = isPt ? "Informe um endereço Bitcoin válido." : "Enter a valid Bitcoin address.";
+        return;
+      }
+      poolBtn.disabled = true;
+      poolMsg.className = "pmsg";
+      poolMsg.textContent = isPt ? "Consultando pool…" : "Querying pool…";
+      try {
+        const resp = await fetch(`/api/pool-check?pool=${encodeURIComponent(pool)}&address=${encodeURIComponent(address)}`);
+        if (!resp.ok) throw new Error("http_" + resp.status);
+        const data = await resp.json();
+        if (!data.ok) {
+          poolMsg.className = "pmsg err";
+          poolMsg.textContent = data.error || (isPt ? "Endereço não encontrado na pool." : "Address not found on pool.");
+          return;
+        }
+        if (data.bestDiff < q.poolCheck.minBestDiff || data.workers < q.poolCheck.minWorkers) {
+          poolMsg.className = "pmsg err";
+          poolMsg.textContent = isPt
+            ? `Encontrado: ${data.workers} worker(s) ativo(s), bestDiff ${Number(data.bestDiff).toFixed(2)}. Necessário: ${q.poolCheck.minWorkers}+ worker(s) e bestDiff ≥ ${q.poolCheck.minBestDiff}.`
+            : `Found: ${data.workers} active worker(s), bestDiff ${Number(data.bestDiff).toFixed(2)}. Required: ${q.poolCheck.minWorkers}+ worker(s) and bestDiff ≥ ${q.poolCheck.minBestDiff}.`;
+          return;
+        }
+        const hint = address.slice(0, 8) + "…" + address.slice(-6);
+        recordPoolProof(questId, {
+          pool,
+          addressHint: hint,
+          bestDiff: data.bestDiff,
+          workers: data.workers,
+        });
+        poolMsg.className = "pmsg ok";
+        poolMsg.textContent = isPt ? "Share confirmado na pool! Módulo desbloqueado." : "Pool share verified! Module unlocked.";
+      } catch {
+        poolMsg.className = "pmsg err";
+        poolMsg.textContent = isPt
+          ? "Não foi possível consultar /api/pool-check (disponível no deploy Cloudflare Pages). Use a rota alternativa PoW ao lado!"
+          : "Could not reach /api/pool-check (live on Cloudflare Pages). Use the offline PoW fallback alongside!";
+      } finally {
+        poolBtn.disabled = false;
+      }
+    });
+
+    window.addEventListener("passport:change", sync);
+    sync();
+  }
+</script>

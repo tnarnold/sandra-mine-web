@@ -1,0 +1,142 @@
+---
+import { paths, type Locale } from "@/lib/i18n";
+import { QUESTS } from "@/lib/quests";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+---
+
+<section class="passport-bar" id="passport-bar" data-locale={locale}>
+  <div class="passport-id">
+    <span class="label" style="margin:0"><span class="idx">ID</span> {isPt ? "Passaporte PoW" : "PoW Passport"}</span>
+    <span class="passport-pill" id="pp-id">…</span>
+    <span class="muted mono" id="pp-name" style="font-size:13px"></span>
+  </div>
+
+  <div class="passport-badges" id="pp-badges">
+    {QUESTS.map((q) => (
+      <span class="qbadge" data-qbadge={q.id}>{q.copy[locale].badge}</span>
+    ))}
+  </div>
+
+  <div class="passport-actions">
+    <button type="button" class="btn" id="pp-toggle">{isPt ? "Backup / Importar" : "Backup / Import"}</button>
+    <a class="btn primary" href={p.certificate} id="pp-cert-btn">{isPt ? "Certificado" : "Certificate"} →</a>
+  </div>
+
+  <div class="passport-drawer" id="pp-drawer" hidden>
+    <div class="pfield">
+      <label for="pp-name-input">{isPt ? "Nome / Apelido no Certificado" : "Name / Handle on Certificate"}</label>
+      <input type="text" id="pp-name-input" maxlength="40" placeholder={isPt ? "ex.: Satoshi da Silva" : "e.g. Satoshi"} />
+      <div class="row">
+        <button type="button" class="btn primary" id="pp-save-name">{isPt ? "Salvar nome" : "Save name"}</button>
+      </div>
+      <div class="pmsg" id="pp-name-msg"></div>
+    </div>
+
+    <div class="pfield">
+      <label for="pp-export">{isPt ? "Seu código do Passaporte (guarde para usar em outro PC)" : "Your Passport backup code (keep to move devices)"}</label>
+      <textarea id="pp-export" rows="2" readonly></textarea>
+      <div class="row">
+        <button type="button" class="btn" id="pp-copy-export">{isPt ? "Copiar backup" : "Copy backup"}</button>
+      </div>
+    </div>
+
+    <div class="pfield">
+      <label for="pp-import">{isPt ? "Restaurar Passaporte (cole um código SMP1...)" : "Restore Passport (paste an SMP1... code)"}</label>
+      <textarea id="pp-import" rows="2" placeholder="SMP1.eyJ2IjoxLC..."></textarea>
+      <div class="row">
+        <button type="button" class="btn" id="pp-do-import">{isPt ? "Importar e validar provas" : "Import & verify proofs"}</button>
+      </div>
+      <div class="pmsg" id="pp-import-msg"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    loadPassport,
+    savePassport,
+    setPassportName,
+    isQuestCompleted,
+    exportPassportCode,
+    importPassportCode,
+  } from "@/lib/passport";
+  import { QUESTS } from "@/lib/quests";
+
+  const bar = document.getElementById("passport-bar");
+  if (bar) {
+    const isPt = bar.getAttribute("data-locale") === "pt";
+    const idEl = document.getElementById("pp-id")!;
+    const nameEl = document.getElementById("pp-name")!;
+    const drawer = document.getElementById("pp-drawer") as HTMLDivElement;
+    const toggle = document.getElementById("pp-toggle")!;
+    const nameInput = document.getElementById("pp-name-input") as HTMLInputElement;
+    const saveNameBtn = document.getElementById("pp-save-name")!;
+    const nameMsg = document.getElementById("pp-name-msg")!;
+    const exportArea = document.getElementById("pp-export") as HTMLTextAreaElement;
+    const copyExportBtn = document.getElementById("pp-copy-export")!;
+    const importArea = document.getElementById("pp-import") as HTMLTextAreaElement;
+    const importBtn = document.getElementById("pp-do-import")!;
+    const importMsg = document.getElementById("pp-import-msg")!;
+
+    function render() {
+      const p = loadPassport();
+      idEl.textContent = p.id;
+      nameEl.textContent = p.name ? `· ${p.name}` : "";
+      nameInput.value = p.name;
+      exportArea.value = exportPassportCode(p);
+      for (const q of QUESTS) {
+        const done = isQuestCompleted(p, q.id);
+        const badge = bar!.querySelector(`[data-qbadge="${q.id}"]`);
+        if (badge) {
+          badge.classList.toggle("done", done);
+          const base = badge.textContent?.replace(/^✓\s*/, "") || "";
+          badge.textContent = done ? `✓ ${base}` : base;
+        }
+      }
+    }
+
+    toggle.addEventListener("click", () => {
+      drawer.hidden = !drawer.hidden;
+      if (!drawer.hidden) render();
+    });
+
+    saveNameBtn.addEventListener("click", () => {
+      setPassportName(nameInput.value);
+      nameMsg.className = "pmsg ok";
+      nameMsg.textContent = isPt ? "Nome salvo no Passaporte." : "Name saved to Passport.";
+    });
+
+    copyExportBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(exportArea.value);
+        copyExportBtn.textContent = isPt ? "Copiado ✓" : "Copied ✓";
+        setTimeout(() => {
+          copyExportBtn.textContent = isPt ? "Copiar backup" : "Copy backup";
+        }, 1800);
+      } catch {}
+    });
+
+    importBtn.addEventListener("click", () => {
+      const res = importPassportCode(importArea.value);
+      if (!res.ok || !res.passport) {
+        importMsg.className = "pmsg err";
+        importMsg.textContent = isPt ? "Código inválido ou corrompido." : "Invalid or corrupted code.";
+        return;
+      }
+      savePassport(res.passport);
+      importArea.value = "";
+      importMsg.className = "pmsg ok";
+      importMsg.textContent = isPt ? "Passaporte restaurado e provas revalidadas!" : "Passport restored and proofs verified!";
+    });
+
+    window.addEventListener("passport:change", render);
+    render();
+  }
+</script>

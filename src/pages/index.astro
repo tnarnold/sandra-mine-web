@@ -1,0 +1,28 @@
+---
+import { url } from "@/lib/i18n";
+
+const ptUrl = url("/pt/");
+const enUrl = url("/en/");
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SandraMine</title>
+    <meta http-equiv="refresh" content={`0;url=${ptUrl}`} />
+    <script is:inline define:vars={{ ptUrl, enUrl }}>
+      (function () {
+        var pref = null;
+        try { pref = localStorage.getItem("lang"); } catch (e) {}
+        var lang = pref || navigator.language || "pt";
+        var target = /^pt/i.test(lang) ? ptUrl : enUrl;
+        window.location.replace(target + window.location.hash);
+      })();
+    </script>
+  </head>
+  <body style="background:#050505;color:#f5f5f5;font-family:sans-serif;padding:40px">
+    <p>Redirecting… <a href={ptUrl} style="color:#ff5a1f">Português</a> · <a href={enUrl} style="color:#ff5a1f">English</a></p>
+  </body>
+</html>

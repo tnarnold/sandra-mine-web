@@ -1,0 +1,94 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { paths, url, type Locale } from "@/lib/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+const title = isPt
+  ? "Em memória de Sandra Arnold Bandeira · SandraMine"
+  : "In memory of Sandra Arnold Bandeira · SandraMine";
+const description = isPt
+  ? "O SandraMine é dedicado à memória de Sandra Arnold Bandeira, que sabia ensinar."
+  : "SandraMine is dedicated to Sandra Arnold Bandeira, who knew how to teach.";
+---
+
+<BaseLayout
+  locale={locale}
+  title={title}
+  description={description}
+  ogImage="/img/sandra.jpg"
+  ogType="article"
+  activeNav="sandra"
+  scrolledNav={true}
+>
+  <main class="story">
+    <div class="wrap">
+      <img class="story-photo" src={url("/img/sandra.jpg")} alt="Sandra Arnold Bandeira" width="800" height="800" />
+      <span class="label"><span class="idx">♡</span> {isPt ? "Em memória" : "In memoriam"}</span>
+      <h1 class="display">Sandra Arnold Bandeira</h1>
+      <p class="memorial-sub">
+        {
+          isPt
+            ? "Uma homenagem à minha irmã, cuja dedicação, sensibilidade e amor por ensinar continuam inspirando este projeto."
+            : "A tribute to my sister, whose dedication, sensitivity and love of teaching keep inspiring this project."
+        }
+      </p>
+
+      {
+        isPt ? (
+          <div class="story-body">
+            <p>O SandraMine nasceu em um dos momentos mais difíceis da minha vida.</p>
+            <p>Entre idas e vindas ao hospital, lágrimas, preocupações e a esperança de ver minha irmã se recuperar, encontrei na programação uma maneira de ocupar a mente e direcionar meus pensamentos para algo diferente daquela realidade tão dolorosa.</p>
+            <p>Foi assim que, utilizando <em>vibe coding</em>, comecei a desenvolver o que inicialmente seria apenas uma experiência pessoal: um projeto para demonstrar, de forma visual e interativa, como funcionam o Bitcoin e a mineração.</p>
+            <p>Naquele momento, eu não imaginava que esse passatempo acabaria ganhando um significado tão profundo.</p>
+            <p>Minha irmã Sandra era uma mulher extraordinariamente dedicada. Mãe de três filhos, construiu sua vida com amor pela família, cuidado com as pessoas e uma sensibilidade especial para tudo aquilo que fazia.</p>
+            <p>Ela tinha um dom para a arte. Produzia artesanatos lindos, sempre com um cuidado impressionante pelos detalhes. Não se contentava em simplesmente fazer algo: colocava dedicação, capricho e um pouco de si em cada criação.</p>
+            <p>Mas havia outro talento que a tornava ainda mais especial: <strong>Sandra sabia ensinar.</strong></p>
+            <p>Na igreja, dedicava seu tempo à educação das crianças, compartilhando conhecimentos com carinho, paciência e criatividade. Ela conseguia transformar o aprendizado em algo acolhedor e bonito.</p>
+            <p>Infelizmente, minha irmã faleceu, deixando uma saudade imensa em nossa família e em todos que tiveram o privilégio de conhecê-la.</p>
+            <p>Com sua partida, passei a olhar para este projeto de uma maneira diferente.</p>
+            <p>Percebi que, embora ela não tivesse qualquer relação com programação ou Bitcoin, existia algo muito especial que conectava o que eu estava construindo àquilo que ela fazia tão bem: <strong>o desejo de ensinar, utilizando a criatividade e a beleza como caminhos para o conhecimento.</strong></p>
+            <p>Por isso, decidi dedicar este projeto à sua memória.</p>
+            <p>O SandraMine não nasceu com a ambição de minerar Bitcoin ou encontrar um bloco. Seu propósito é ajudar pessoas a compreender uma tecnologia que, à primeira vista, pode parecer complexa, transformando conceitos técnicos em experiências visuais, interativas e acessíveis.</p>
+            <p>Quero que cada detalhe deste projeto carregue um pouco do cuidado que Sandra colocava em suas criações e que cada pessoa que aprender algo aqui também conheça um pouco da história de quem inspirou esta homenagem.</p>
+            <p>É uma maneira simples, mas sincera, de manter viva sua memória.</p>
+            <p><strong>Sandra, este projeto é para você.</strong></p>
+            <blockquote class="memorial-quote">Porque existem pessoas que continuam ensinando, mesmo depois de partir.</blockquote>
+            <p class="sign"><strong>Com amor e saudade, seu irmão.</strong></p>
+          </div>
+        ) : (
+          <div class="story-body">
+            <p>SandraMine was born in one of the hardest moments of my life.</p>
+            <p>Between trips back and forth to the hospital, tears, worries and the hope of seeing my sister recover, I found in programming a way to occupy my mind and turn my thoughts to something other than that painful reality.</p>
+            <p>That is how, using <em>vibe coding</em>, I began building what was at first just a personal experiment: a project to show, in a visual and interactive way, how Bitcoin and mining work.</p>
+            <p>At the time, I had no idea this pastime would come to carry such a deep meaning.</p>
+            <p>My sister Sandra was an extraordinarily dedicated woman. A mother of three, she built her life on love for her family, care for people and a special sensitivity for everything she did.</p>
+            <p>She had a gift for art. She made beautiful handicrafts, always with remarkable attention to detail. She was never content to simply make something: she put dedication, care and a little of herself into every creation.</p>
+            <p>But there was another gift that made her even more special: <strong>Sandra knew how to teach.</strong></p>
+            <p>At church, she gave her time to teaching children, sharing what she knew with affection, patience and creativity. She could turn learning into something warm and beautiful.</p>
+            <p>Sadly, my sister passed away, leaving an immense longing in our family and in everyone who had the privilege of knowing her.</p>
+            <p>After she was gone, I began to see this project differently.</p>
+            <p>I realized that, although she had nothing to do with programming or Bitcoin, something very special connected what I was building to what she did so well: <strong>the wish to teach, using creativity and beauty as paths to knowledge.</strong></p>
+            <p>That is why I decided to dedicate this project to her memory.</p>
+            <p>SandraMine was not born with the ambition of mining Bitcoin or finding a block. Its purpose is to help people understand a technology that may look complex at first sight, turning technical ideas into visual, interactive and accessible experiences.</p>
+            <p>I want every detail of this project to carry a little of the care Sandra put into her creations, and I want everyone who learns something here to also learn a little about the person who inspired this tribute.</p>
+            <p>It is a simple but sincere way of keeping her memory alive.</p>
+            <p><strong>Sandra, this project is for you.</strong></p>
+            <blockquote class="memorial-quote">Because some people keep teaching, even after they are gone.</blockquote>
+            <p class="sign"><strong>With love and longing, your brother.</strong></p>
+          </div>
+        )
+      }
+
+      <div class="back" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a class="btn primary" href={p.course}>{isPt ? "Fazer o curso gratuito" : "Take the free course"}</a>
+        <a class="btn" href={p.home}>{isPt ? "Voltar ao SandraMine" : "Back to SandraMine"}</a>
+      </div>
+    </div>
+  </main>
+</BaseLayout>
