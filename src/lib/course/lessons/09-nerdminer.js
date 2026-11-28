@@ -3,7 +3,8 @@ import { g, rect, text, line, circle, el, to, set, pulse } from "../svg.js";
 import { LESSON_SLUGS } from "./slugs.js";
 
 const IX = 20, IY = 78, K = 0.62; // screenshot position and scale (images are 688x504)
-const SCREENS = { miner: "../img/screen-miner.png", global: "../img/screen-global.png" };
+const screenUrl = (ctx, name) => (ctx.asset ? ctx.asset(`/img/screen-${name}.png`) : `../img/screen-${name}.png`);
+const lessonHref = (ctx, slug) => (ctx.lessonUrl ? ctx.lessonUrl(slug) : `#/${slug}/1`);
 // [label key, lesson number, hotspot in image pixels]
 const SPOTS = [
   ["miner", [["c_hashrate", 4, [30, 300, 330, 120]], ["c_total", 4, [470, 355, 190, 55]], ["c_uptime", 6, [410, 285, 250, 45]]]],
@@ -14,14 +15,14 @@ const SPOTS = [
 
 async function showSpots(s, ctx, i) {
   const [screen, spots] = SPOTS[i];
-  s.img.setAttribute("href", SCREENS[screen]);
+  s.img.setAttribute("href", screenUrl(ctx, screen));
   s.spots.replaceChildren();
   for (const [k, [key, lesson, [x, y, w, h]]] of spots.entries()) {
     const grp = g(s.spots);
     const r = rect(grp, IX + x * K, IY + y * K, w * K, h * K, { rx: 6, fill: "rgba(255,90,31,.12)", stroke: "#ff5a1f", "stroke-width": 2 });
     const ly = 110 + k * 76;
     line(grp, IX + (x + w) * K, IY + (y + h / 2) * K, 470, ly, { class: "wire hot", "stroke-dasharray": "3 4" });
-    const a = el(grp, "a", { href: `#/${LESSON_SLUGS[lesson - 1]}/1` });
+    const a = el(grp, "a", { href: lessonHref(ctx, LESSON_SLUGS[lesson - 1]) });
     rect(a, 474, ly - 22, 300, 52, { rx: 8, class: "box" });
     circle(a, 498, ly + 4, 15, { class: "hot" });
     text(a, 498, ly + 9, lesson, { "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#000" });
@@ -39,7 +40,7 @@ export default {
     const s = { svg };
     s.screen = g(svg);
     text(s.screen, IX, 58, ctx.label("screen_cap"), { class: "cap" });
-    s.img = el(s.screen, "image", { x: IX, y: IY, width: 688 * K, height: 504 * K, href: SCREENS.miner });
+    s.img = el(s.screen, "image", { x: IX, y: IY, width: 688 * K, height: 504 * K, href: screenUrl(ctx, "miner") });
     s.spots = g(svg);
     return s;
   },
@@ -70,7 +71,7 @@ export default {
       text(grp, cx, cy + 18, ctx.label("loop_sub"), { class: "cap", "text-anchor": "middle" });
       const nodes = stops.map((lesson, i) => {
         const [x, y] = pts[i];
-        const a = el(grp, "a", { href: `#/${LESSON_SLUGS[lesson - 1]}/1` });
+        const a = el(grp, "a", { href: lessonHref(ctx, LESSON_SLUGS[lesson - 1]) });
         rect(a, x - 78, y - 22, 156, 44, { rx: 8, class: "box hot" });
         text(a, x - 66, y + 5, lesson, { class: "hot", "font-size": 15, "font-weight": 700 });
         text(a, x + 6, y + 5, ctx.label("loop_" + lesson), { "font-size": 12, "font-weight": 600, "text-anchor": "middle" });

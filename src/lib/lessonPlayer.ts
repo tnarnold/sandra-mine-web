@@ -5,7 +5,7 @@ import { net, loadNet, onNet } from "./course/net.js";
 import { netVars } from "./course/fmt.js";
 import { reducedMotion } from "./course/svg.js";
 import { recordLessonStep } from "./passport";
-import { paths, courseLang, type Locale } from "./i18n";
+import { paths, courseLang, url, type Locale } from "./i18n";
 
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] || c);
@@ -147,6 +147,8 @@ export async function mountLessonPlayer(rootEl: HTMLElement, slug: string, local
         const id = setInterval(() => (my === gen ? fn() : clearInterval(id)), ms);
       },
       label: (k: string, v?: Record<string, any>) => t(`lessons.${L.slug}.labels.${k}`, v),
+      asset: (path: string) => url(path),
+      lessonUrl: (targetSlug: string) => p.lesson(targetSlug),
       setVars: (v: Record<string, any>) => {
         if (my === gen) {
           stepVars = { ...stepVars, ...v };
