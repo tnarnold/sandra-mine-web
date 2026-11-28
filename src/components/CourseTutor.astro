@@ -1,0 +1,280 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { getLessonQuickQA } from "@/lib/quizzes";
+
+interface Props {
+  locale: Locale;
+  slug: string;
+  lessonTitle: string;
+}
+
+const { locale, slug, lessonTitle } = Astro.props;
+const isPt = locale === "pt";
+const quickChips = getLessonQuickQA(slug, locale);
+---
+
+<button
+  type="button"
+  class="tutor-fab"
+  id="tutor-fab"
+  aria-controls="tutor-drawer"
+  aria-expanded="false"
+>
+  <span class="tutor-dot" id="tutor-dot"></span>
+  <span>{isPt ? "Professor IA" : "AI Tutor"}</span>
+</button>
+
+<aside
+  class="tutor-drawer"
+  id="tutor-drawer"
+  hidden
+  data-locale={locale}
+  data-slug={slug}
+  data-lesson-title={lessonTitle}
+>
+  <div class="tutor-head">
+    <div>
+      <span class="label" style="margin:0"><span class="idx">AI</span> {isPt ? "Professor Local" : "Local Tutor"}</span>
+      <div class="tutor-status" id="tutor-status">{isPt ? "Verificando navegador…" : "Checking browser…"}</div>
+    </div>
+    <div class="tutor-head-btns">
+      <button type="button" class="tutor-icon-btn" id="tutor-clear" title={isPt ? "Limpar conversa" : "Clear chat"}>↺</button>
+      <button type="button" class="tutor-icon-btn" id="tutor-close" aria-label="Close">✕</button>
+    </div>
+  </div>
+
+  <div class="tutor-progress" id="tutor-progress" hidden>
+    <div class="tutor-progress-bar"><i id="tutor-progress-fill"></i></div>
+    <span id="tutor-progress-txt"></span>
+  </div>
+
+  <div class="tutor-notice" id="tutor-notice" hidden></div>
+
+  <div class="tutor-messages" id="tutor-messages" aria-live="polite"></div>
+
+  <div class="tutor-chips" id="tutor-chips">
+    {quickChips.map((item, i) => (
+      <button type="button" class="tutor-chip" data-quick-idx={i}>{item.question}</button>
+    ))}
+  </div>
+
+  <form class="tutor-form" id="tutor-form">
+    <input
+      type="text"
+      id="tutor-input"
+      placeholder={isPt ? "Tire uma dúvida sobre este passo…" : "Ask anything about this step…"}
+      autocomplete="off"
+    />
+    <button type="submit" class="btn primary" id="tutor-send">{isPt ? "Enviar" : "Send"}</button>
+  </form>
+</aside>
+
+<script>
+  import {
+    checkAiAvailability,
+    LocalTutorClient,
+    type AiAvailability,
+    type CourseAction,
+    type TutorContext,
+  } from "@/lib/aiTutor";
+  import { getLessonQuickQA } from "@/lib/quizzes";
+  import type { Locale } from "@/lib/i18n";
+
+  const fab = document.getElementById("tutor-fab") as HTMLButtonElement | null;
+  const drawer = document.getElementById("tutor-drawer") as HTMLElement | null;
+
+  if (fab && drawer) {
+    const locale = (drawer.getAttribute("data-locale") === "en" ? "en" : "pt") as Locale;
+    const isPt = locale === "pt";
+    const slug = drawer.getAttribute("data-slug")!;
+    const lessonTitle = drawer.getAttribute("data-lesson-title") || slug;
+    const quickList = getLessonQuickQA(slug, locale);
+
+    const dotEl = document.getElementById("tutor-dot")!;
+    const statusEl = document.getElementById("tutor-status")!;
+    const progressWrap = document.getElementById("tutor-progress") as HTMLElement;
+    const progressFill = document.getElementById("tutor-progress-fill") as HTMLElement;
+    const progressTxt = document.getElementById("tutor-progress-txt")!;
+    const noticeEl = document.getElementById("tutor-notice") as HTMLElement;
+    const msgsEl = document.getElementById("tutor-messages")!;
+    const form = document.getElementById("tutor-form") as HTMLFormElement;
+    const input = document.getElementById("tutor-input") as HTMLInputElement;
+    const sendBtn = document.getElementById("tutor-send") as HTMLButtonElement;
+    const clearBtn = document.getElementById("tutor-clear") as HTMLButtonElement;
+    const closeBtn = document.getElementById("tutor-close") as HTMLButtonElement;
+
+    const client = new LocalTutorClient();
+    let availability: AiAvailability = "unavailable";
+    let busy = false;
+    let ctx: TutorContext = { locale, slug, lessonTitle };
+
+    window.addEventListener("course:stepchange", ((e: CustomEvent<TutorContext>) => {
+      if (e.detail) ctx = e.detail;
+    }) as EventListener);
+
+    function setOpen(open: boolean) {
+      drawer!.hidden = !open;
+      fab!.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) input.focus();
+    }
+
+    function addMsg(role: "user" | "bot", text: string, actionLabel?: string) {
+      const div = document.createElement("div");
+      div.className = `tmsg ${role}`;
+      const p = document.createElement("p");
+      p.textContent = text;
+      div.appendChild(p);
+      if (actionLabel) {
+        const badge = document.createElement("span");
+        badge.className = "tmsg-act";
+        badge.textContent = `⚡ ${actionLabel}`;
+        div.appendChild(badge);
+      }
+      msgsEl.appendChild(div);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+      return div;
+    }
+
+    function describeAction(act: CourseAction): string | undefined {
+      switch (act.type) {
+        case "replay_step":
+          return isPt ? "Animação repetida" : "Replayed animation";
+        case "next_step":
+          return isPt ? "Avançou para o próximo passo" : "Moved to next step";
+        case "prev_step":
+          return isPt ? "Voltou ao passo anterior" : "Moved to previous step";
+        case "open_quiz":
+          return isPt ? "Abriu o quiz da lição" : "Opened lesson quiz";
+        case "go_lesson":
+          return act.arg ? (isPt ? `Abrindo lição ${act.arg}` : `Opening lesson ${act.arg}`) : undefined;
+        default:
+          return undefined;
+      }
+    }
+
+    function executeAction(act: CourseAction) {
+      if (act.type === "none") return;
+      window.dispatchEvent(new CustomEvent("course:action", { detail: act }));
+    }
+
+    function initGreeting() {
+      msgsEl.replaceChildren();
+      addMsg(
+        "bot",
+        isPt
+          ? `Olá! Estou acompanhando a lição "${lessonTitle}" com você. Pode perguntar qualquer dúvida ou pedir para eu repetir a animação / abrir o quiz.`
+          : `Hi! I'm following "${lessonTitle}" with you. Ask any question or tell me to replay the animation / open the quiz.`
+      );
+    }
+
+    async function refreshStatus() {
+      availability = await checkAiAvailability();
+      if (availability === "available") {
+        dotEl.className = "tutor-dot on";
+        statusEl.textContent = isPt ? "Gemini Nano · Pronto (100% local)" : "Gemini Nano · Ready (100% local)";
+        noticeEl.hidden = true;
+      } else if (availability === "downloadable" || availability === "downloading") {
+        dotEl.className = "tutor-dot warn";
+        statusEl.textContent = isPt ? "Gemini Nano · Download sob demanda" : "Gemini Nano · On-demand download";
+        noticeEl.hidden = false;
+        noticeEl.textContent = isPt
+          ? "Na primeira pergunta, o Chrome baixará o Gemini Nano (~1,5–4 GB) uma única vez no seu computador."
+          : "On your first question, Chrome will download Gemini Nano (~1.5–4 GB) once to your device.";
+      } else {
+        dotEl.className = "tutor-dot off";
+        statusEl.textContent = isPt ? "Modo Assistente Rápido (sem Gemini Nano)" : "Quick Assistant Mode (no Gemini Nano)";
+        noticeEl.hidden = false;
+        noticeEl.innerHTML = isPt
+          ? 'IA local (Chrome Built-in AI) disponível apenas no <b>Google Chrome Desktop</b> (≥22 GB livres). Neste navegador você pode usar as <b>perguntas rápidas</b> abaixo.'
+          : 'Local AI (Chrome Built-in AI) requires <b>Google Chrome Desktop</b> (≥22 GB free). In this browser, use the <b>quick questions</b> below.';
+      }
+    }
+
+    async function handleQuestion(qText: string, offlineFallback?: string, quickAction?: CourseAction) {
+      const text = qText.trim();
+      if (!text || busy) return;
+      addMsg("user", text);
+
+      if (availability === "unavailable") {
+        const answer =
+          offlineFallback ||
+          (isPt
+            ? "Neste navegador o modelo local Gemini Nano não está disponível. Clique em uma das perguntas rápidas abaixo ou abra o curso no Google Chrome Desktop para conversar livremente com o Professor IA!"
+            : "Local Gemini Nano isn't available in this browser. Pick one of the quick questions below or open the course in Google Chrome Desktop for open-ended AI chat!");
+        const act: CourseAction = quickAction ?? { type: "none" };
+        addMsg("bot", answer, describeAction(act));
+        executeAction(act);
+        return;
+      }
+
+      busy = true;
+      sendBtn.disabled = true;
+      const thinking = addMsg("bot", isPt ? "Pensando localmente…" : "Thinking locally…");
+
+      try {
+        const res = await client.ask(text, ctx, (pct) => {
+          progressWrap.hidden = false;
+          progressFill.style.width = `${pct}%`;
+          progressTxt.textContent = isPt ? `Baixando Gemini Nano: ${pct}%` : `Downloading Gemini Nano: ${pct}%`;
+        });
+        progressWrap.hidden = true;
+        thinking.remove();
+        const act = res.action.type !== "none" ? res.action : (quickAction ?? { type: "none" });
+        addMsg("bot", res.reply, describeAction(act));
+        executeAction(act);
+        if (availability !== "available") {
+          availability = "available";
+          dotEl.className = "tutor-dot on";
+          statusEl.textContent = isPt ? "Gemini Nano · Pronto (100% local)" : "Gemini Nano · Ready (100% local)";
+          noticeEl.hidden = true;
+        }
+      } catch {
+        progressWrap.hidden = true;
+        thinking.remove();
+        addMsg(
+          "bot",
+          offlineFallback ||
+            (isPt
+              ? "Não consegui inicializar o Gemini Nano agora (verifique se o Chrome tem ≥22 GB livres e Built-in AI habilitada). Você ainda pode usar as perguntas rápidas abaixo!"
+              : "Could not start local Gemini Nano right now (check Chrome Desktop has ≥22 GB free and Built-in AI enabled). Quick questions below still work!")
+        );
+      } finally {
+        busy = false;
+        sendBtn.disabled = false;
+      }
+    }
+
+    fab.addEventListener("click", () => setOpen(drawer.hidden));
+    closeBtn.addEventListener("click", () => setOpen(false));
+    clearBtn.addEventListener("click", () => {
+      client.destroy();
+      initGreeting();
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = input.value;
+      input.value = "";
+      handleQuestion(val);
+    });
+
+    drawer.querySelectorAll<HTMLButtonElement>("[data-quick-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = quickList[Number(btn.getAttribute("data-quick-idx") || "0")];
+        if (!item) return;
+        handleQuestion(item.question, item.answer, item.action);
+      });
+    });
+
+    window.addEventListener("tutor:ask", ((e: CustomEvent<{ question: string; fallback?: string }>) => {
+      if (!e.detail?.question) return;
+      setOpen(true);
+      handleQuestion(e.detail.question, e.detail.fallback);
+    }) as EventListener);
+
+    window.addEventListener("beforeunload", () => client.destroy());
+
+    initGreeting();
+    refreshStatus();
+  }
+</script>

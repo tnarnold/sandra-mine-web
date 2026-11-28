@@ -3,6 +3,8 @@ import "@/styles/course.css";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PassportBar from "@/components/PassportBar.astro";
 import MissionGate from "@/components/MissionGate.astro";
+import LessonQuiz from "@/components/LessonQuiz.astro";
+import CourseTutor from "@/components/CourseTutor.astro";
 import { paths, type Locale } from "@/lib/i18n";
 import { LESSON_SLUGS } from "@/lib/course/lessons/slugs.js";
 import ptDict from "@/lib/course/i18n/pt-BR.js";
@@ -65,6 +67,7 @@ const nextAdv = advMod
             </div>
           </article>
         </div>
+        <LessonQuiz locale={locale} slug={slug} lessonTitle={dict.lessons[slug].title} />
       </section>
     )}
 
@@ -117,6 +120,12 @@ const nextAdv = advMod
       </section>
     )}
   </main>
+
+  <CourseTutor
+    locale={locale}
+    slug={slug}
+    lessonTitle={advMod ? advMod.copy[locale].title : (dict.lessons[slug]?.title || slug)}
+  />
 
   <script>
     import { mountLessonPlayer } from "@/lib/lessonPlayer";

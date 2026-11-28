@@ -164,9 +164,14 @@ const browserQuest = QUEST_BY_ID["browser-pow"];
         const st = p.lessons[slug];
         const badge = card.querySelector<HTMLElement>("[data-lesson-badge]");
         if (!badge || !st) return;
-        if (st.done) {
+        if (st.quizPassed) {
           badge.classList.add("ok");
-          badge.textContent = isPt ? "✓ Concluída" : "✓ Done";
+          badge.classList.remove("lock");
+          badge.textContent = isPt ? `✓ Quiz ${st.quizScore ?? 3}/${st.quizTotal ?? 3}` : `✓ Quiz ${st.quizScore ?? 3}/${st.quizTotal ?? 3}`;
+        } else if (st.done) {
+          badge.classList.remove("ok");
+          badge.classList.add("lock");
+          badge.textContent = isPt ? "Quiz pendente" : "Quiz pending";
         } else {
           badge.textContent = `${st.max}/${total}`;
         }

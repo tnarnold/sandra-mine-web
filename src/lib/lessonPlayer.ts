@@ -4,8 +4,9 @@ import { LESSONS } from "./course/lessons/index.js";
 import { net, loadNet, onNet } from "./course/net.js";
 import { netVars } from "./course/fmt.js";
 import { reducedMotion } from "./course/svg.js";
-import { recordLessonStep } from "./passport";
+import { recordLessonStep, loadPassport, isQuizPassed } from "./passport";
 import { paths, courseLang, url, type Locale } from "./i18n";
+import { getLessonQuiz } from "./quizzes";
 
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] || c);
@@ -84,6 +85,21 @@ export async function mountLessonPlayer(rootEl: HTMLElement, slug: string, local
     const hasMore = moreTxt !== sk + ".more";
     more.hidden = !hasMore;
     if (hasMore) moreBody.innerHTML = markup(moreTxt, v, locale);
+
+    window.dispatchEvent(
+      new CustomEvent("course:stepchange", {
+        detail: {
+          locale,
+          slug: L.slug,
+          lessonTitle: t(`lessons.${L.slug}.title`),
+          step: step + 1,
+          totalSteps: total,
+          stepTitle: t(sk + ".title"),
+          stepBody: t(sk + ".body"),
+          netSummary: `block #${v.height}, diff ${v.difficulty}, fee ${v.feeFast} sat/vB`,
+        },
+      })
+    );
   }
 
   function renderNav() {
@@ -103,10 +119,19 @@ export async function mountLessonPlayer(rootEl: HTMLElement, slug: string, local
     prevBtn.disabled = step === 0;
     const isLast = step === total - 1;
     const nextLesson = LESSONS.slice(index + 1).find((l) => l.module);
+    const hasQuiz = getLessonQuiz(L.slug, locale).length > 0;
+    const quizOk = !hasQuiz || isQuizPassed(loadPassport(), L.slug);
+
+    delete nextLink.dataset.openQuiz;
     if (!isLast) {
       nextLink.textContent = t("ui.next") + " →";
       nextLink.href = `#${step + 2}`;
       nextLink.dataset.localStep = String(step + 1);
+    } else if (!quizOk) {
+      nextLink.textContent = (locale === "pt" ? "Fazer Quiz da Lição" : "Take Lesson Quiz") + " →";
+      nextLink.href = "#lesson-quiz";
+      nextLink.dataset.openQuiz = "1";
+      delete nextLink.dataset.localStep;
     } else if (nextLesson) {
       nextLink.textContent = t("ui.next_lesson") + " →";
       nextLink.href = p.lesson(nextLesson.slug);
@@ -184,11 +209,48 @@ export async function mountLessonPlayer(rootEl: HTMLElement, slug: string, local
   prevBtn.addEventListener("click", () => go(step - 1));
   replayBtn.addEventListener("click", () => playStep());
   nextLink.addEventListener("click", (e) => {
+    if (nextLink.dataset.openQuiz) {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("course:openquiz"));
+      return;
+    }
     if (nextLink.dataset.localStep != null) {
       e.preventDefault();
       go(parseInt(nextLink.dataset.localStep, 10));
     }
   });
+
+  window.addEventListener("passport:change", () => renderNav());
+
+  // Allow AI Tutor & LessonQuiz to drive navigation/animations safely
+  window.addEventListener("course:action", ((e: CustomEvent<{ type: string; arg?: string }>) => {
+    const act = e.detail;
+    if (!act) return;
+    switch (act.type) {
+      case "replay_step":
+        playStep();
+        break;
+      case "next_step":
+        if (step + 1 < total) go(step + 1);
+        else window.dispatchEvent(new CustomEvent("course:openquiz"));
+        break;
+      case "prev_step":
+        if (step > 0) go(step - 1);
+        break;
+      case "goto_step": {
+        const target = parseInt(String(act.arg || "1"), 10) - 1;
+        if (!Number.isNaN(target)) go(Math.min(total - 1, Math.max(0, target)));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        break;
+      }
+      case "go_lesson":
+        if (act.arg) window.location.href = p.lesson(act.arg);
+        break;
+      case "open_quiz":
+        window.dispatchEvent(new CustomEvent("course:openquiz"));
+        break;
+    }
+  }) as EventListener);
 
   document.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;

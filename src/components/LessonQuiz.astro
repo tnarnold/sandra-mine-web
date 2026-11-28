@@ -1,0 +1,269 @@
+---
+import { paths, type Locale } from "@/lib/i18n";
+import { getLessonQuiz, QUIZ_PASS_MIN } from "@/lib/quizzes";
+import { LESSON_SLUGS } from "@/lib/course/lessons/slugs.js";
+
+interface Props {
+  locale: Locale;
+  slug: string;
+  lessonTitle: string;
+}
+
+const { locale, slug, lessonTitle } = Astro.props;
+const isPt = locale === "pt";
+const p = paths(locale);
+const questions = getLessonQuiz(slug, locale);
+const idx = LESSON_SLUGS.indexOf(slug);
+const nextSlug = idx >= 0 && idx + 1 < LESSON_SLUGS.length ? LESSON_SLUGS[idx + 1] : null;
+const nextHref = nextSlug ? p.lesson(nextSlug) : p.course + "#advanced";
+const nextLabel = nextSlug
+  ? (isPt ? "Próxima lição →" : "Next lesson →")
+  : (isPt ? "Ir para Missões Avançadas →" : "Go to Advanced Quests →");
+---
+
+{questions.length > 0 && (
+  <section
+    class="quiz-box"
+    id="lesson-quiz"
+    data-slug={slug}
+    data-locale={locale}
+    data-lesson-title={lessonTitle}
+    data-next-href={nextHref}
+    data-next-label={nextLabel}
+    data-pass-min={QUIZ_PASS_MIN}
+  >
+    <div class="quiz-head">
+      <div>
+        <span class="label">
+          <span class="idx" id="quiz-status-idx">?</span>
+          <span id="quiz-status-label">
+            {isPt ? "Quiz de Verificação · 3 perguntas" : "Check Your Understanding · 3 questions"}
+          </span>
+        </span>
+        <h2>{isPt ? "Teste o que você aprendeu antes de avançar" : "Check what you learned before moving on"}</h2>
+      </div>
+      <div class="quiz-head-actions">
+        <button type="button" class="btn" id="quiz-retry-btn" hidden>
+          {isPt ? "Refazer quiz" : "Retry quiz"}
+        </button>
+        <a class="btn primary" id="quiz-next-btn" href={nextHref} hidden>{nextLabel}</a>
+      </div>
+    </div>
+
+    <div class="quiz-list" id="quiz-list"></div>
+
+    <div class="quiz-footer" id="quiz-footer">
+      <div class="quiz-score" id="quiz-score"></div>
+      <div class="quiz-footer-actions">
+        <button type="button" class="btn" id="quiz-ai-bonus-btn" hidden>
+          ✨ {isPt ? "Gerar pergunta extra com Professor IA" : "Generate bonus question with AI Tutor"}
+        </button>
+      </div>
+    </div>
+    <div id="quiz-bonus-slot"></div>
+  </section>
+)}
+
+<script>
+  import { getLessonQuiz, type QuizQuestion } from "@/lib/quizzes";
+  import { loadPassport, recordQuizResult, isQuizPassed } from "@/lib/passport";
+  import { checkAiAvailability, LocalTutorClient, type TutorContext } from "@/lib/aiTutor";
+  import type { Locale } from "@/lib/i18n";
+
+  const box = document.getElementById("lesson-quiz");
+  if (box) {
+    const slug = box.getAttribute("data-slug")!;
+    const locale = (box.getAttribute("data-locale") === "en" ? "en" : "pt") as Locale;
+    const isPt = locale === "pt";
+    const lessonTitle = box.getAttribute("data-lesson-title") || slug;
+    const passMin = Number(box.getAttribute("data-pass-min") || "2");
+
+    const listEl = document.getElementById("quiz-list")!;
+    const scoreEl = document.getElementById("quiz-score")!;
+    const statusIdx = document.getElementById("quiz-status-idx")!;
+    const statusLabel = document.getElementById("quiz-status-label")!;
+    const retryBtn = document.getElementById("quiz-retry-btn") as HTMLButtonElement;
+    const nextBtn = document.getElementById("quiz-next-btn") as HTMLAnchorElement;
+    const bonusBtn = document.getElementById("quiz-ai-bonus-btn") as HTMLButtonElement;
+    const bonusSlot = document.getElementById("quiz-bonus-slot")!;
+
+    const questions = getLessonQuiz(slug, locale);
+    const answers: Record<string, number> = {};
+    const tutor = new LocalTutorClient();
+    let latestCtx: TutorContext = { locale, slug, lessonTitle };
+
+    window.addEventListener("course:stepchange", ((e: CustomEvent<TutorContext>) => {
+      if (e.detail) latestCtx = e.detail;
+    }) as EventListener);
+
+    function renderQuestionCard(q: QuizQuestion, index: number, isBonus = false): HTMLElement {
+      const card = document.createElement("div");
+      card.className = "quiz-q" + (isBonus ? " bonus" : "");
+      const chosen = answers[q.id];
+      const answered = chosen !== undefined;
+      const isRight = answered && chosen === q.correctIndex;
+
+      const title = document.createElement("h3");
+      title.textContent = isBonus
+        ? (isPt ? `✨ Pergunta extra (IA): ${q.prompt}` : `✨ Bonus question (AI): ${q.prompt}`)
+        : `${index + 1}. ${q.prompt}`;
+      card.appendChild(title);
+
+      const opts = document.createElement("div");
+      opts.className = "quiz-opts";
+      q.options.forEach((optText, optIdx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "quiz-opt";
+        if (answered) {
+          b.disabled = true;
+          if (optIdx === q.correctIndex) b.classList.add("correct");
+          else if (optIdx === chosen) b.classList.add("wrong");
+        }
+        b.textContent = `${String.fromCharCode(65 + optIdx)}. ${optText}`;
+        b.addEventListener("click", () => {
+          answers[q.id] = optIdx;
+          if (isBonus) {
+            bonusSlot.replaceChildren(renderQuestionCard(q, 0, true));
+          } else {
+            evaluate();
+            render();
+          }
+        });
+        opts.appendChild(b);
+      });
+      card.appendChild(opts);
+
+      if (answered) {
+        const fb = document.createElement("div");
+        fb.className = "quiz-fb " + (isRight ? "ok" : "bad");
+        const p = document.createElement("p");
+        p.textContent = (isRight ? (isPt ? "✓ Correto! " : "✓ Correct! ") : (isPt ? "✗ Quase! " : "✗ Not quite! ")) + q.explanation;
+        fb.appendChild(p);
+
+        if (!isRight) {
+          const row = document.createElement("div");
+          row.className = "quiz-fb-actions";
+          if (!isBonus) {
+            const rev = document.createElement("button");
+            rev.type = "button";
+            rev.className = "btn";
+            rev.textContent = isPt ? `Revisar passo ${q.reviewStep}` : `Review step ${q.reviewStep}`;
+            rev.addEventListener("click", () => {
+              window.dispatchEvent(new CustomEvent("course:action", { detail: { type: "goto_step", arg: String(q.reviewStep) } }));
+            });
+            row.appendChild(rev);
+          }
+          const ask = document.createElement("button");
+          ask.type = "button";
+          ask.className = "btn primary";
+          ask.textContent = isPt ? "🤖 Perguntar ao Professor IA" : "🤖 Ask AI Tutor why";
+          ask.addEventListener("click", () => {
+            const prompt = isPt
+              ? `Errei esta pergunta do quiz: "${q.prompt}". Marquei "${q.options[chosen]}" mas a certa é "${q.options[q.correctIndex]}". Pode me explicar de um jeito bem simples por quê?`
+              : `I missed this quiz question: "${q.prompt}". I picked "${q.options[chosen]}" instead of "${q.options[q.correctIndex]}". Can you explain simply why?`;
+            window.dispatchEvent(new CustomEvent("tutor:ask", { detail: { question: prompt, fallback: q.explanation } }));
+          });
+          row.appendChild(ask);
+          fb.appendChild(row);
+        }
+        card.appendChild(fb);
+      }
+
+      return card;
+    }
+
+    function evaluate() {
+      const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
+      if (answeredCount < questions.length) return;
+      const score = questions.filter((q) => answers[q.id] === q.correctIndex).length;
+      const passed = score >= passMin;
+      recordQuizResult(slug, score, questions.length, passed);
+    }
+
+    function render() {
+      const p = loadPassport();
+      const passedBefore = isQuizPassed(p, slug);
+      const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
+      const score = questions.filter((q) => answers[q.id] === q.correctIndex).length;
+      const allAnswered = answeredCount === questions.length;
+      const passedNow = allAnswered && score >= passMin;
+
+      listEl.replaceChildren(...questions.map((q, i) => renderQuestionCard(q, i)));
+
+      if (passedBefore || passedNow) {
+        box!.classList.add("passed");
+        statusIdx.textContent = "✓";
+        const best = Math.max(score, p.lessons[slug]?.quizScore ?? 0);
+        statusLabel.textContent = isPt
+          ? `Quiz aprovado (${best}/${questions.length}) · Próxima lição liberada`
+          : `Quiz passed (${best}/${questions.length}) · Next lesson unlocked`;
+        nextBtn.hidden = false;
+      } else {
+        box!.classList.remove("passed");
+        statusIdx.textContent = "?";
+        statusLabel.textContent = isPt
+          ? `Quiz de Verificação · Acerte ${passMin} de ${questions.length} para avançar`
+          : `Check Your Understanding · Get ${passMin} of ${questions.length} to continue`;
+        nextBtn.hidden = true;
+      }
+
+      retryBtn.hidden = answeredCount === 0;
+
+      if (allAnswered) {
+        scoreEl.className = "quiz-score " + (passedNow ? "ok" : "bad");
+        scoreEl.textContent = passedNow
+          ? (isPt ? `🎉 Você acertou ${score} de ${questions.length}! Pode seguir para a próxima lição.` : `🎉 You scored ${score}/${questions.length}! Ready for the next lesson.`)
+          : (isPt ? `Você acertou ${score} de ${questions.length}. Precisa de pelo menos ${passMin} — revise com o Professor IA e tente de novo!` : `You scored ${score}/${questions.length}. Need at least ${passMin} — review with the AI Tutor and try again!`);
+      } else {
+        scoreEl.className = "quiz-score";
+        scoreEl.textContent = isPt
+          ? `${answeredCount} de ${questions.length} respondidas`
+          : `${answeredCount} of ${questions.length} answered`;
+      }
+    }
+
+    retryBtn.addEventListener("click", () => {
+      for (const q of questions) delete answers[q.id];
+      bonusSlot.replaceChildren();
+      render();
+    });
+
+    window.addEventListener("course:openquiz", () => {
+      box.classList.add("highlight");
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => box.classList.remove("highlight"), 1400);
+    });
+
+    // Enable AI bonus question generator if Chrome Built-in AI is supported
+    checkAiAvailability().then((avail) => {
+      if (avail !== "unavailable") {
+        bonusBtn.hidden = false;
+      }
+    });
+
+    bonusBtn.addEventListener("click", async () => {
+      bonusBtn.disabled = true;
+      const orig = bonusBtn.textContent;
+      bonusBtn.textContent = isPt ? "Gerando pergunta no Gemini Nano…" : "Generating question in Gemini Nano…";
+      try {
+        const q = await tutor.generateBonusQuestion(latestCtx, (pct) => {
+          bonusBtn.textContent = isPt ? `Baixando modelo local (${pct}%)…` : `Downloading local model (${pct}%)…`;
+        });
+        if (q) {
+          bonusSlot.replaceChildren(renderQuestionCard(q, 0, true));
+        } else {
+          bonusSlot.innerHTML = `<p class="pmsg err">${isPt ? "Não foi possível gerar a pergunta extra agora. Tente novamente." : "Could not generate a bonus question right now. Try again."}</p>`;
+        }
+      } catch {
+        bonusSlot.innerHTML = `<p class="pmsg err">${isPt ? "Erro ao acessar o Gemini Nano local." : "Could not reach local Gemini Nano."}</p>`;
+      } finally {
+        bonusBtn.textContent = orig;
+        bonusBtn.disabled = false;
+      }
+    });
+
+    window.addEventListener("passport:change", render);
+    render();
+  }
+</script>

@@ -20,12 +20,20 @@ export interface PowProof {
 
 export type QuestProof = PowProof | PoolProof;
 
+export interface LessonProgress {
+  max: number;
+  done: boolean;
+  quizPassed?: boolean;
+  quizScore?: number;
+  quizTotal?: number;
+}
+
 export interface Passport {
   v: 1;
   id: string;
   name: string;
   createdAt: string;
-  lessons: Record<string, { max: number; done: boolean }>;
+  lessons: Record<string, LessonProgress>;
   proofs: Partial<Record<QuestId, QuestProof>>;
 }
 
@@ -109,6 +117,22 @@ export function recordLessonStep(slug: string, stepIndex: number, totalSteps: nu
   p.lessons[slug] = cur;
   savePassport(p);
   return p;
+}
+
+export function recordQuizResult(slug: string, score: number, total: number, passed: boolean): Passport {
+  const p = loadPassport();
+  const cur = p.lessons[slug] || { max: 0, done: true };
+  cur.done = true;
+  cur.quizTotal = total;
+  cur.quizScore = Math.max(cur.quizScore ?? 0, score);
+  cur.quizPassed = Boolean(cur.quizPassed || passed);
+  p.lessons[slug] = cur;
+  savePassport(p);
+  return p;
+}
+
+export function isQuizPassed(p: Passport, slug: string): boolean {
+  return Boolean(p.lessons[slug]?.quizPassed);
 }
 
 export function challengeForQuest(p: Passport, questId: QuestId): string {
