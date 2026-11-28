@@ -1,5 +1,6 @@
 import { verifyReceipt, formatChallenge } from "./pow";
 import { QUEST_BY_ID, QUESTS, type QuestId } from "./quests";
+import { LESSON_SLUGS } from "./course/lessons/slugs.js";
 
 export interface PoolProof {
   method: "pool";
@@ -132,7 +133,27 @@ export function recordQuizResult(slug: string, score: number, total: number, pas
 }
 
 export function isQuizPassed(p: Passport, slug: string): boolean {
-  return Boolean(p.lessons[slug]?.quizPassed);
+  const st = p.lessons[slug];
+  if (!st?.quizPassed) return false;
+  if (typeof st.quizTotal === "number" && st.quizTotal > 0) {
+    return (st.quizScore ?? 0) >= st.quizTotal;
+  }
+  return true;
+}
+
+/**
+ * Sequential lesson unlock: lesson 01 (`follow`) is always open;
+ * lesson N requires 100% on lesson N-1's quiz.
+ */
+export function isLessonUnlocked(p: Passport, slug: string): boolean {
+  const idx = LESSON_SLUGS.indexOf(slug);
+  if (idx <= 0) return true;
+  return isQuizPassed(p, LESSON_SLUGS[idx - 1]);
+}
+
+export function previousLessonSlug(slug: string): string | null {
+  const idx = LESSON_SLUGS.indexOf(slug);
+  return idx > 0 ? LESSON_SLUGS[idx - 1] : null;
 }
 
 export function challengeForQuest(p: Passport, questId: QuestId): string {

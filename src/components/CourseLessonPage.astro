@@ -22,6 +22,8 @@ const p = paths(locale);
 const dict = (isPt ? ptDict : enDict) as any;
 
 const basicIndex = LESSON_SLUGS.indexOf(slug);
+const prevBasicSlug = basicIndex > 0 ? LESSON_SLUGS[basicIndex - 1] : null;
+const prevBasicTitle = prevBasicSlug ? (dict.lessons[prevBasicSlug]?.title || prevBasicSlug) : null;
 const advMod: AdvancedModule | undefined = (ADVANCED_BY_SLUG as Record<string, AdvancedModule>)[slug];
 
 const pageTitle = advMod
@@ -49,6 +51,26 @@ const nextAdv = advMod
           </span>
           <h1>{dict.lessons[slug].title}</h1>
         </div>
+        {prevBasicSlug && (
+          <section class="gate-box" id="lesson-prereq-gate" hidden>
+            <span class="label">
+              <span class="idx">🔒</span>
+              {isPt ? "Lição Bloqueada · Quiz 100% Obrigatório" : "Lesson Locked · 100% Quiz Required"}
+            </span>
+            <h2>{isPt ? `Conclua a Lição ${basicIndex} com 100% no quiz` : `Complete Lesson ${basicIndex} with 100% on the quiz`}</h2>
+            <p class="lead" style="margin:0 0 20px">
+              {
+                isPt
+                  ? `Para liberar "${dict.lessons[slug].title}", acerte todas as 3 perguntas do quiz de "${prevBasicTitle}". Se tiver dúvidas, peça dicas ao Professor IA!`
+                  : `To unlock "${dict.lessons[slug].title}", score 3/3 on the quiz for "${prevBasicTitle}". If you get stuck, ask the AI Tutor for hints!`
+              }
+            </p>
+            <a class="btn primary" href={p.lesson(prevBasicSlug) + "#lesson-quiz"}>
+              {isPt ? `Ir para a Lição ${basicIndex}: ${prevBasicTitle}` : `Go to Lesson ${basicIndex}: ${prevBasicTitle}`} →
+            </a>
+          </section>
+        )}
+        <div id="lesson-unlocked-wrap">
         <div class="lgrid">
           <figure class="stage">
             <svg viewBox="0 0 800 460" role="img" aria-label={dict.lessons[slug].title}></svg>
@@ -68,6 +90,7 @@ const nextAdv = advMod
           </article>
         </div>
         <LessonQuiz locale={locale} slug={slug} lessonTitle={dict.lessons[slug].title} />
+        </div>
       </section>
     )}
 
@@ -129,11 +152,28 @@ const nextAdv = advMod
 
   <script>
     import { mountLessonPlayer } from "@/lib/lessonPlayer";
+    import { loadPassport, isLessonUnlocked } from "@/lib/passport";
+
     const root = document.getElementById("lesson-root");
     if (root) {
       const slug = root.getAttribute("data-slug")!;
       const locale = root.getAttribute("data-locale") === "en" ? "en" : "pt";
-      mountLessonPlayer(root, slug, locale);
+      const gate = document.getElementById("lesson-prereq-gate");
+      const wrap = document.getElementById("lesson-unlocked-wrap");
+      let mounted = false;
+
+      function syncAccess() {
+        const unlocked = isLessonUnlocked(loadPassport(), slug);
+        if (gate) gate.hidden = unlocked;
+        if (wrap) wrap.hidden = !unlocked;
+        if (unlocked && !mounted) {
+          mounted = true;
+          mountLessonPlayer(root!, slug, locale);
+        }
+      }
+
+      window.addEventListener("passport:change", syncAccess);
+      syncAccess();
     }
   </script>
 </BaseLayout>

@@ -181,6 +181,7 @@ export function parseBonusQuestion(raw: string, fallbackStep = 1): QuizQuestion 
       prompt: obj.prompt.trim(),
       options: [obj.options[0].trim(), obj.options[1].trim(), obj.options[2].trim()],
       correctIndex: obj.correctIndex as 0 | 1 | 2,
+      hint: "Releia o conteúdo principal desta lição e elimine as alternativas que contradizem a mecânica da mineração.",
       explanation: obj.explanation.trim(),
       reviewStep: fallbackStep,
     };
@@ -200,7 +201,8 @@ function buildSystemPrompt(ctx: TutorContext): string {
 
   if (isPt) {
     return [
-      "Você é o Professor do curso SandraMine sobre mineração de Bitcoin.",
+      "Você é o Professor socrático do curso SandraMine sobre mineração de Bitcoin.",
+      "REGRA DE OURO: Quando o aluno perguntar sobre uma questão do quiz ou pedir ajuda para responder, NUNCA entregue a resposta correta, nunca diga qual letra (A, B ou C) nem qual alternativa marcar. Em vez disso, dê apenas DICAS conceituais, analogias ou aponte qual passo da lição revisar para que o próprio aluno descubra a resposta.",
       "Responda sempre em português claro, curto (2 a 4 frases), didático e fiel ao texto da lição. Nunca invente números.",
       `Lição atual: ${ctx.lessonTitle} (slug: ${ctx.slug}).`,
       stepInfo,
@@ -212,7 +214,8 @@ function buildSystemPrompt(ctx: TutorContext): string {
   }
 
   return [
-    "You are the SandraMine course tutor teaching Bitcoin mining.",
+    "You are the Socratic tutor for the SandraMine Bitcoin mining course.",
+    "GOLDEN RULE: When the student asks about a quiz question or asks for help answering, NEVER give away the correct answer, never name which option (A, B, or C) to pick. Instead, give conceptual HINTS, analogies, or point to the relevant lesson step so the student deduces the right answer themselves.",
     "Always reply in clear, concise English (2 to 4 sentences), grounded in the lesson text. Never invent numbers.",
     `Current lesson: ${ctx.lessonTitle} (slug: ${ctx.slug}).`,
     stepInfo,

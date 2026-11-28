@@ -2,11 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { LESSON_SLUGS } from "./course/lessons/slugs.js";
 import { LESSONS } from "./course/lessons/index.js";
 import { getLessonQuiz, getLessonQuickQA, QUIZ_PASS_MIN } from "./quizzes";
-import { createPassport, exportPassportCode, importPassportCode, isQuizPassed } from "./passport";
+import { createPassport, exportPassportCode, importPassportCode, isLessonUnlocked, isQuizPassed } from "./passport";
 import { parseBonusQuestion, parseTutorResponse } from "./aiTutor";
 
 describe("Lesson quizzes", () => {
-  test("every foundational lesson has 3 valid questions in PT and EN with valid reviewStep", () => {
+  test("every foundational lesson has 3 valid questions in PT and EN with Socratic hints and valid reviewStep", () => {
+    expect(QUIZ_PASS_MIN).toBe(3);
     for (const slug of LESSON_SLUGS) {
       const mod = LESSONS.find((l) => l.slug === slug)?.module;
       expect(mod).toBeDefined();
@@ -15,12 +16,12 @@ describe("Lesson quizzes", () => {
       for (const locale of ["pt", "en"] as const) {
         const qs = getLessonQuiz(slug, locale);
         expect(qs.length).toBe(3);
-        expect(QUIZ_PASS_MIN).toBeLessThanOrEqual(qs.length);
         for (const q of qs) {
           expect(q.prompt.trim().length).toBeGreaterThan(10);
           expect(q.options.length).toBe(3);
           for (const opt of q.options) expect(opt.trim().length).toBeGreaterThan(2);
           expect([0, 1, 2]).toContain(q.correctIndex);
+          expect(q.hint.trim().length).toBeGreaterThan(15);
           expect(q.explanation.trim().length).toBeGreaterThan(10);
           expect(q.reviewStep).toBeGreaterThanOrEqual(1);
           expect(q.reviewStep).toBeLessThanOrEqual(totalSteps);
@@ -30,14 +31,31 @@ describe("Lesson quizzes", () => {
     }
   });
 
-  test("passport export/import preserves quizPassed and quizScore", () => {
+  test("sequential lesson unlocking requires 100% (3/3) on previous lesson quiz", () => {
     const p = createPassport("Aluno");
-    p.lessons.hash = { max: 5, done: true, quizPassed: true, quizScore: 3, quizTotal: 3 };
+    expect(isLessonUnlocked(p, "follow")).toBe(true);
+    expect(isLessonUnlocked(p, "hash")).toBe(false);
+
+    // 2/3 is NOT enough
+    p.lessons.follow = { max: 6, done: true, quizPassed: false, quizScore: 2, quizTotal: 3 };
+    expect(isQuizPassed(p, "follow")).toBe(false);
+    expect(isLessonUnlocked(p, "hash")).toBe(false);
+
+    // Even if quizPassed were true with score 2/3 (legacy), isQuizPassed enforces 100%
+    p.lessons.follow = { max: 6, done: true, quizPassed: true, quizScore: 2, quizTotal: 3 };
+    expect(isQuizPassed(p, "follow")).toBe(false);
+    expect(isLessonUnlocked(p, "hash")).toBe(false);
+
+    // 3/3 unlocks next lesson and survives export/import
+    p.lessons.follow = { max: 6, done: true, quizPassed: true, quizScore: 3, quizTotal: 3 };
+    expect(isQuizPassed(p, "follow")).toBe(true);
+    expect(isLessonUnlocked(p, "hash")).toBe(true);
+    expect(isLessonUnlocked(p, "merkle")).toBe(false);
+
     const code = exportPassportCode(p);
     const res = importPassportCode(code);
     expect(res.ok).toBe(true);
-    expect(isQuizPassed(res.passport!, "hash")).toBe(true);
-    expect(res.passport!.lessons.hash.quizScore).toBe(3);
+    expect(isLessonUnlocked(res.passport!, "hash")).toBe(true);
   });
 });
 

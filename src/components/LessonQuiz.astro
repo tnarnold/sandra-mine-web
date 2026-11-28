@@ -117,8 +117,9 @@ const nextLabel = nextSlug
         b.className = "quiz-opt";
         if (answered) {
           b.disabled = true;
-          if (optIdx === q.correctIndex) b.classList.add("correct");
-          else if (optIdx === chosen) b.classList.add("wrong");
+          // NEVER reveal the unchosen correct option when the student misses!
+          if (optIdx === chosen && isRight) b.classList.add("correct");
+          else if (optIdx === chosen && !isRight) b.classList.add("wrong");
         }
         b.textContent = `${String.fromCharCode(65 + optIdx)}. ${optText}`;
         b.addEventListener("click", () => {
@@ -138,7 +139,9 @@ const nextLabel = nextSlug
         const fb = document.createElement("div");
         fb.className = "quiz-fb " + (isRight ? "ok" : "bad");
         const p = document.createElement("p");
-        p.textContent = (isRight ? (isPt ? "✓ Correto! " : "✓ Correct! ") : (isPt ? "✗ Quase! " : "✗ Not quite! ")) + q.explanation;
+        p.textContent = isRight
+          ? (isPt ? "✓ Correto! " : "✓ Correct! ") + q.explanation
+          : (isPt ? "✗ Ainda não é essa. 💡 Dica: " : "✗ Not that one yet. 💡 Hint: ") + q.hint;
         fb.appendChild(p);
 
         if (!isRight) {
@@ -157,12 +160,13 @@ const nextLabel = nextSlug
           const ask = document.createElement("button");
           ask.type = "button";
           ask.className = "btn primary";
-          ask.textContent = isPt ? "🤖 Perguntar ao Professor IA" : "🤖 Ask AI Tutor why";
+          ask.textContent = isPt ? "🤖 Pedir dica ao Professor IA" : "🤖 Ask AI Tutor for a hint";
           ask.addEventListener("click", () => {
+            // Never pass the correct answer in the prompt — ask for a conceptual hint only!
             const prompt = isPt
-              ? `Errei esta pergunta do quiz: "${q.prompt}". Marquei "${q.options[chosen]}" mas a certa é "${q.options[q.correctIndex]}". Pode me explicar de um jeito bem simples por quê?`
-              : `I missed this quiz question: "${q.prompt}". I picked "${q.options[chosen]}" instead of "${q.options[q.correctIndex]}". Can you explain simply why?`;
-            window.dispatchEvent(new CustomEvent("tutor:ask", { detail: { question: prompt, fallback: q.explanation } }));
+              ? `Estou com dúvida nesta pergunta do quiz (passo ${q.reviewStep}): "${q.prompt}". Eu tentei "${q.options[chosen]}" e estava errado. Sem me dizer qual alternativa é a correta, pode me dar uma dica sobre o conteúdo da lição para eu descobrir sozinho?`
+              : `I'm stuck on this quiz question (step ${q.reviewStep}): "${q.prompt}". I tried "${q.options[chosen]}" and it was wrong. Without telling me the right answer, can you give me a hint about the lesson concept so I can figure it out myself?`;
+            window.dispatchEvent(new CustomEvent("tutor:ask", { detail: { question: prompt, fallback: q.hint } }));
           });
           row.appendChild(ask);
           fb.appendChild(row);
@@ -194,17 +198,16 @@ const nextLabel = nextSlug
       if (passedBefore || passedNow) {
         box!.classList.add("passed");
         statusIdx.textContent = "✓";
-        const best = Math.max(score, p.lessons[slug]?.quizScore ?? 0);
         statusLabel.textContent = isPt
-          ? `Quiz aprovado (${best}/${questions.length}) · Próxima lição liberada`
-          : `Quiz passed (${best}/${questions.length}) · Next lesson unlocked`;
+          ? `Quiz aprovado (100% · ${questions.length}/${questions.length}) · Próxima lição liberada`
+          : `Quiz passed (100% · ${questions.length}/${questions.length}) · Next lesson unlocked`;
         nextBtn.hidden = false;
       } else {
         box!.classList.remove("passed");
         statusIdx.textContent = "?";
         statusLabel.textContent = isPt
-          ? `Quiz de Verificação · Acerte ${passMin} de ${questions.length} para avançar`
-          : `Check Your Understanding · Get ${passMin} of ${questions.length} to continue`;
+          ? `Quiz de Verificação · Acerte 100% (${questions.length}/${questions.length}) para liberar a próxima lição`
+          : `Check Your Understanding · Score 100% (${questions.length}/${questions.length}) to unlock the next lesson`;
         nextBtn.hidden = true;
       }
 
@@ -213,8 +216,8 @@ const nextLabel = nextSlug
       if (allAnswered) {
         scoreEl.className = "quiz-score " + (passedNow ? "ok" : "bad");
         scoreEl.textContent = passedNow
-          ? (isPt ? `🎉 Você acertou ${score} de ${questions.length}! Pode seguir para a próxima lição.` : `🎉 You scored ${score}/${questions.length}! Ready for the next lesson.`)
-          : (isPt ? `Você acertou ${score} de ${questions.length}. Precisa de pelo menos ${passMin} — revise com o Professor IA e tente de novo!` : `You scored ${score}/${questions.length}. Need at least ${passMin} — review with the AI Tutor and try again!`);
+          ? (isPt ? `🎉 100% (${score}/${questions.length})! Próxima lição desbloqueada.` : `🎉 100% (${score}/${questions.length})! Next lesson unlocked.`)
+          : (isPt ? `Você acertou ${score} de ${questions.length}. É preciso 100% (${questions.length}/${questions.length}) — peça dicas ao Professor IA e clique em Refazer quiz!` : `You scored ${score}/${questions.length}. You need 100% (${questions.length}/${questions.length}) — ask the AI Tutor for hints and retry!`);
       } else {
         scoreEl.className = "quiz-score";
         scoreEl.textContent = isPt

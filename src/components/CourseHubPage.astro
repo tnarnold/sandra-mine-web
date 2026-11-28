@@ -145,6 +145,8 @@ const browserQuest = QUEST_BY_ID["browser-pow"];
     import {
       loadPassport,
       isQuestCompleted,
+      isQuizPassed,
+      isLessonUnlocked,
       recordPowReceipt,
       advancedQuestsDone,
     } from "@/lib/passport";
@@ -157,25 +159,50 @@ const browserQuest = QUEST_BY_ID["browser-pow"];
 
     function syncHub() {
       const p = loadPassport();
-      // Basic lessons progress
-      document.querySelectorAll<HTMLAnchorElement>("[data-lesson-card]").forEach((card) => {
+      const startCta = document.getElementById("course-start-cta") as HTMLAnchorElement | null;
+      let nextOpenHref: string | null = null;
+
+      // Basic lessons progress & sequential 100% quiz lock
+      document.querySelectorAll<HTMLAnchorElement>("[data-lesson-card]").forEach((card, i) => {
         const slug = card.getAttribute("data-lesson-card")!;
         const total = Number(card.getAttribute("data-steps") || "0");
         const st = p.lessons[slug];
+        const unlocked = isLessonUnlocked(p, slug);
+        const passed = isQuizPassed(p, slug);
         const badge = card.querySelector<HTMLElement>("[data-lesson-badge]");
-        if (!badge || !st) return;
-        if (st.quizPassed) {
-          badge.classList.add("ok");
-          badge.classList.remove("lock");
-          badge.textContent = isPt ? `✓ Quiz ${st.quizScore ?? 3}/${st.quizTotal ?? 3}` : `✓ Quiz ${st.quizScore ?? 3}/${st.quizTotal ?? 3}`;
-        } else if (st.done) {
+
+        card.classList.toggle("locked", !unlocked);
+        card.classList.toggle("unlocked", passed);
+        if (unlocked && !passed && !nextOpenHref) {
+          nextOpenHref = card.href;
+        }
+        if (!badge) return;
+        if (!unlocked) {
           badge.classList.remove("ok");
           badge.classList.add("lock");
-          badge.textContent = isPt ? "Quiz pendente" : "Quiz pending";
-        } else {
+          badge.textContent = isPt
+            ? `🔒 Conclua o Quiz da Lição ${i} (100%)`
+            : `🔒 Pass Lesson ${i} Quiz (100%)`;
+        } else if (passed) {
+          badge.classList.add("ok");
+          badge.classList.remove("lock");
+          badge.textContent = isPt ? "✓ Quiz 100%" : "✓ Quiz 100%";
+        } else if (st?.done) {
+          badge.classList.remove("ok");
+          badge.classList.add("lock");
+          badge.textContent = isPt ? "Quiz pendente (100%)" : "Quiz pending (100%)";
+        } else if (st) {
+          badge.classList.remove("ok", "lock");
           badge.textContent = `${st.max}/${total}`;
+        } else {
+          badge.classList.remove("ok", "lock");
+          badge.textContent = isPt ? `${total} passos` : `${total} steps`;
         }
       });
+
+      if (startCta && nextOpenHref) {
+        startCta.href = nextOpenHref;
+      }
 
       // Advanced cards lock state
       document.querySelectorAll<HTMLAnchorElement>("[data-adv-card]").forEach((card) => {
